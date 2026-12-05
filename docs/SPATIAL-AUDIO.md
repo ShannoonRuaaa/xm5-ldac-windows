@@ -39,6 +39,23 @@ or instrument separation is claimed. Do not enable another surround/headphone
 virtualizer on the same path. Any pre-existing APO/listen route must be accounted
 for to avoid double processing or duplicate audio.
 
+### Dolby Atmos sources
+
+This route receives channel-based PCM, not Atmos objects, height metadata or an
+encoded Dolby bitstream. It can render a player's ordinary stereo/5.1/7.1 mix,
+but that does not preserve the original Atmos scene. Height-channel layouts are
+unsupported; the renderer rejects unknown speaker masks rather than inventing
+positions. It is not a Dolby decoder or a Windows Spatial Sound object provider.
+
+If another component has already rendered Atmos into binaural headphone stereo,
+use this route's bypass to avoid applying a second HRTF. For our virtual-speaker
+head tracking, use the player's conventional PCM output and disable its headphone
+virtualizer. The route cannot infer Atmos objects from that rendered PCM or
+verify Atmos playback from an album badge. Apple documents Windows Atmos hardware
+and possible Dolby Access requirements separately:
+https://support.apple.com/en-us/109354 . Object-based Windows rendering uses a
+separate API: https://learn.microsoft.com/windows/win32/coreaudio/spatial-sound .
+
 Input supports 1–8 interleaved PCM16/24/32 or float32 channels at 32–96 kHz with
 an unambiguous supported speaker mask. Output is shared-mode stereo with Windows
 format conversion where needed. Source and destination must be different render
