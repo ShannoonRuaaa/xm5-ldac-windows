@@ -28,6 +28,8 @@ int main() {
     CHECK(pose.fresh);
     Near(xm5::WorldToListener({0,1,0},pose),{1,0,0});
     Near(xm5::WorldToListener({0,0,1},pose),{0,0,1});
+    Near(xm5::WorldToListener({0,2,0},pose),{2,0,0});
+    Near(xm5::WorldToListener({0,0,0},pose),{0,0,0});
     CHECK(tracker.Snapshot(sample.receivedAt+milliseconds(250)).fresh);
     CHECK(!tracker.Snapshot(sample.receivedAt+milliseconds(251)).fresh);
     Near(xm5::WorldToListener({0,1,0},tracker.Snapshot(sample.receivedAt+seconds(1))),{0,1,0});

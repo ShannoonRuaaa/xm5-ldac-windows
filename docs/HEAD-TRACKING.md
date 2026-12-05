@@ -20,10 +20,11 @@ and `third_party/sony_head_tracker/SOURCE.md` for exact selection and changes.
   the application/window does not activate sensors. Closing the monitor stops
   its helper. No autorun service, driver replacement, audio capture or PCM effect.
 
-**This is a head-tracking input and spatial-pose foundation, not a binaural
-renderer or a reconstruction of Sony 360 Reality Audio.** No HRTF processing,
-MPEG-H decoding, ear personalization or new spatial sound is enabled. The saved
-spatial experiment stays archived. The working LDAC service/kernel are unchanged.
+This tracker is a sensor input. The separate optional [spatial route](SPATIAL-AUDIO.md)
+now adds actual HRTF rendering, fixed/head/bypass modes and explicit playback
+endpoint routing. Neither implements Sony 360 Reality Audio decoding or Sony
+ear personalization. The old spatial experiment stays archived; the working
+LDAC service/kernel are unchanged.
 
 ## Use
 
@@ -88,12 +89,13 @@ head-motion latency or positional correctness on live hardware is claimed.
 
 ## Hardware status and safety
 
-On the source PC, Windows currently exposes an XM5 `HID Custom Sensor` with
-Code 10 while its Bluetooth HID parent starts normally. Our read-only discovery
-finds no usable tracker. **Code 10 is a Windows device-start failure, not proof
-of a broken physical sensor.** Live pose, coordinate mapping and sensor/LDAC
-coexistence remain unverified. No automatic repair or broad driver changes were
-attempted. Firmware or platform differences can affect availability.
+The source PC initially exposed an XM5 `HID Custom Sensor` with Code 10 while its
+Bluetooth parent started normally. Explicit, narrowly targeted inbox-driver
+recovery made raw HID reports available. **Code 10 is a Windows device-start
+failure, not proof of a broken physical sensor.** A bounded active-audio test
+received 534 reports while the HRTF/LDAC route ran, then stale fallback after
+playback ended. Coordinate calibration, drift and perceptual anchoring remain
+unverified. See SPATIAL-AUDIO.md for the separate manual recovery tool and limits.
 
 Tracking is user-mode and does not itself require our test-signed LDAC driver or
 new certificate trust. Running LDAC still has its separate development-driver
@@ -103,15 +105,17 @@ headphone battery use and Bluetooth radio traffic. Stopping closes the readers;
 Windows/headset power management determines subsequent sensor behavior. No claim
 is made that tracking reduces interference or improves audio quality.
 
-No repair/rebind, audio-wake, firmware modification or security-disable code from
-the upstream application is compiled. Do not force unrelated devices onto this
-driver. Read [SAFETY.md](../SAFETY.md) before driver installation or diagnostics.
+The normal tracking and rendering tools contain no automatic repair, audio-wake,
+firmware modification or security-disable path. A separate manually invoked
+recovery executable changes only a uniquely matched failed Sony tracker binding
+and provides a restore mode. It is never called by the installer/UI. Do not
+force unrelated devices onto a driver. Read SAFETY.md before such changes.
 
 ## Validation
 
-Seven CTest suites pass: the existing protocol/service/XM5 suites, selected upstream
+Eight CTest suites pass: the existing protocol/service/XM5 suites, selected upstream
 math/orientation/descriptor/protocol tests, our pose integration tests, and a
-hardware-free simulation and pipe/loopback control tests. Pose tests cover known inverse rotations,
+hardware-free simulation/control and actual OpenAL HRTF tests. Pose tests cover known inverse rotations,
 fresh/stale boundaries, invalid/reordered reports, recenter, device reset, long
 gaps and prediction limits. The WPF settings application builds successfully.
 These software checks do not substitute for a live movement/listening test.

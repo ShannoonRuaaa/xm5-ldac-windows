@@ -26,6 +26,11 @@
                         <TextBlock Text="Обновить список" FontSize="16" />
                     </StackPanel>
                 </Button>
+                  <Button Style="{StaticResource NavLink}" Click="OnSpatial">
+                      <StackPanel Orientation="Horizontal">
+                          <TextBlock Text="Spatial audio" FontSize="16" />
+                      </StackPanel>
+                  </Button>
                   <Button Style="{StaticResource NavLink}" Click="OnHeadTracking">
                       <StackPanel Orientation="Horizontal">
                           <TextBlock Text="Head tracking" FontSize="16" />

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 — unreleased
+
+* Add OpenAL Soft HRTF rendering, explicit WASAPI surround-loopback to headphones,
+  fixed/head/bypass modes, safe gain, stale-pose fallback and a spatial control UI.
+* Add variable-block impulse, speaker/ear-direction and output-safety regressions.
+* Preserve source-vector length in world-to-listener transforms.
+* Add a separate manual, exact-target inbox sensor recovery/restore tool. Source
+  PC recovery enabled real raw reports and a bounded HRTF/LDAC coexistence run.
+* Keep direct LDAC as default. Perceptual head anchoring/calibration remains
+  unverified; generic HRTF rear/front ambiguity was reported in the fixed probe.
+
 ## 0.4.0 — unreleased
 
 * Add selected MIT Sony Head Tracker readers, quaternion math and filtering with

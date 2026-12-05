@@ -1,7 +1,7 @@
 param(
     [switch]$TestSign,
     [switch]$SkipBuild,
-    [string]$Version = '0.4.0',
+    [string]$Version = '0.5.0',
     [string]$DriverDirectory,
     [string]$UtilityPath
 )
@@ -13,6 +13,7 @@ function Run($Exe, [string[]]$Arguments) {
 }
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Use a numeric major.minor.patch version.' }
 if (-not $SkipBuild) {
+    & "$root\spatial\restore-openal.ps1"
     Run "$root\build.cmd" @()
     if (-not (Test-Path "$root\driver\packages\Microsoft.Windows.WDK.x64.10.0.28000.3231")) {
         & "$PSScriptRoot\restore-wdk.ps1"
@@ -50,16 +51,30 @@ if ($TestSign) {
 }
 Copy-Item "$root\build\ldacsvc.exe" $out
 if (Test-Path "$root\build\xm5-headtrack.exe") { Copy-Item "$root\build\xm5-headtrack.exe" $out }
+foreach($file in 'xm5-spatial.exe','xm5-sensor-recovery.exe','soft_oal.dll') {
+    if(-not(Test-Path "$root\build\$file")){throw "Missing spatial runtime $file; build/restore first"}
+    Copy-Item "$root\build\$file" $out
+}
+if((Get-FileHash "$out\soft_oal.dll").Hash -ne '3963B06E319180700BE0BCC0D027336664BB3A4975876B4A5442F10746FAB5B4') {
+    throw 'Release DLL differs from pinned OpenAL runtime; validate corresponding source before redistribution'
+}
 Copy-Item -LiteralPath $UtilityPath -Destination "$out\LdacConfig.exe"
 Get-ChildItem "$root\installer" -File | Copy-Item -Destination $out
 Copy-Item "$root\installer\README.txt" "$out\README.txt" -Force
 foreach ($file in 'LICENSE','NOTICE','SAFETY.md') { Copy-Item "$root\$file" $out }
 Copy-Item "$root\docs\HEAD-TRACKING.md" "$out\HEAD-TRACKING.md"
-foreach ($library in 'libldac','sbc_encoder','sony_head_tracker') {
+Copy-Item "$root\docs\SPATIAL-AUDIO.md" "$out\SPATIAL-AUDIO.md"
+foreach ($library in 'libldac','sbc_encoder','sony_head_tracker','openal_soft') {
     New-Item -ItemType Directory "$out\third-party-licenses\$library" -Force | Out-Null
-    Get-ChildItem "$root\third_party\$library" -File | Where-Object { $_.Name -match '^(LICENSE|NOTICE|SOURCE.md)$' } |
+    Get-ChildItem "$root\third_party\$library" -File | Where-Object { $_.Name -match '^(LICENSE|NOTICE|SOURCE.md|COPYING|LICENSE-pffft)$' } |
         Copy-Item -Destination "$out\third-party-licenses\$library"
 }
+$openalSource="$root\build\openal-soft\openal-soft-1.25.2-source.zip"
+if(-not(Test-Path $openalSource) -or (Get-FileHash $openalSource).Hash -ne '47E22C066DFFA2F65A1747272978344DB845DCEF9C7EE118449EC560A44ADC8F') {
+    throw 'Missing/mismatched corresponding OpenAL source; restore before packaging'
+}
+New-Item -ItemType Directory "$out\third-party-source" -Force | Out-Null
+Copy-Item $openalSource "$out\third-party-source\openal-soft-1.25.2-source.zip"
 $profile = Get-Content "$PSScriptRoot\settings.json" -Raw | ConvertFrom-Json
 $template = $profile.devices.PSObject.Properties | Select-Object -First 1 -ExpandProperty Value
 @{profile=$template} | ConvertTo-Json -Depth 10 | Set-Content "$out\settings.xm5.json" -Encoding UTF8
@@ -69,11 +84,14 @@ $commit = (& git -C $root rev-parse HEAD) -join ''
 @{
     packageVersion=$Version; architecture='x64'; minimumWindowsBuild=22621
     sourceCommit=$commit; serviceSha256=(Get-FileHash "$out\ldacsvc.exe").Hash
+    spatialRenderer='OpenAL Soft 1.25.2 HRTF, optional fixed/head/bypass'
+    openalSha256=(Get-FileHash "$out\soft_oal.dll").Hash
+    perceptualHeadAnchoringVerified=$false
     upstream='https://github.com/yariktop133/ldac-a2dp-windows'
     upstreamCommit='b616e01a514af840e99d454051175b4a50518f54'
     certificateThumbprint=if($signer){$signer.Thumbprint}else{$null}
     certificateExpiryUtc=if($signer){$signer.NotAfter.ToUniversalTime().ToString('o')}else{$null}
-    validation='Source PC playback verified; no second-PC installation test or HLK qualification.'
+    validation='Fixed HRTF probe audible with reported front/back ambiguity; real pose/audio coexistence measured; perceptual head anchoring pending. No second-PC or HLK qualification.'
 } | ConvertTo-Json -Depth 5 | Set-Content "$out\package-info.json" -Encoding UTF8
 Get-ChildItem -LiteralPath $out -Recurse -File | Sort-Object FullName | ForEach-Object {
     '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName).Hash,$_.FullName.Substring($out.Length+1)

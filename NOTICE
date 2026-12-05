@@ -37,3 +37,10 @@ derived from NicholasSlattery/sony-head-tracker, commit
 and the Sony Head Tracker contributors. MIT License; the original permission
 and warranty notice is included in third_party/sony_head_tracker/LICENSE.
 See its SOURCE.md for the selected files and the read-only helper extraction.
+
+Optional spatial rendering dynamically loads the separately replaceable OpenAL
+Soft 1.25.2 runtime (LGPL 2 or later), by the OpenAL Soft contributors. See
+third_party/openal_soft for interface headers, upstream COPYING, LICENSE-pffft
+and provenance. Binary packages include corresponding source under
+third-party-source and runtime notices under third-party-licenses/openal_soft.
+No OpenAL implementation is statically linked into this application's binaries.

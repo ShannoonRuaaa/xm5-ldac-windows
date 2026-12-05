@@ -62,8 +62,15 @@ Pose PoseTracker::Snapshot(std::chrono::steady_clock::time_point now, double sta
 sony::Vec3 WorldToListener(sony::Vec3 world, const Pose &pose) {
     if (!pose.fresh) return world;
     auto inverse = sony::conjugate(sony::normalize(pose.sample.orientation));
-    auto rotated = sony::multiply(sony::multiply(inverse, {0, world.x, world.y, world.z}),
-                                 sony::conjugate(inverse));
-    return {rotated.x, rotated.y, rotated.z};
+    // sony::multiply normalizes its result for orientation composition; using
+    // it for q*(0,v)*q^-1 would incorrectly normalize every position vector.
+    const sony::Vec3 u{inverse.x,inverse.y,inverse.z};
+    auto cross=[](sony::Vec3 a,sony::Vec3 b) {
+        return sony::Vec3{a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};
+    };
+    const auto uv=cross(u,world), uuv=cross(u,uv);
+    return {world.x+2*(inverse.w*uv.x+uuv.x),
+            world.y+2*(inverse.w*uv.y+uuv.y),
+            world.z+2*(inverse.w*uv.z+uuv.z)};
 }
 } // namespace xm5

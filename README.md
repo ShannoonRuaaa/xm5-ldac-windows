@@ -51,14 +51,16 @@ Upstream JBL test reports are separate evidence, not Sony qualification.
 See [validation](docs/VALIDATION.md), [changelog](CHANGELOG.md),
 [safety/recovery](SAFETY.md), and [security reporting](SECURITY.md).
 
-## Optional head tracking (development)
+## Optional spatial audio and head tracking (development)
 
-Selected MIT components from Sony Head Tracker now supply an optional sensor
-reader, settings-app monitor and scene-pose adapter. Tracking starts only on
-request. See [head-tracking setup and hardware limitations](docs/HEAD-TRACKING.md).
-This does not yet render binaural audio or reproduce Sony 360 Reality Audio.
-The source PC's Windows sensor node currently fails to start; live tracking is
-unverified. Version 0.3.1 release does not contain these newer development tools.
+OpenAL Soft now supplies actual HRTF rendering for optional fixed virtual
+speakers and head-tracked modes, with explicit endpoint routing and bypass.
+The settings app exposes Start/Stop/Recenter and mode controls. Tracking starts
+only on request. See [spatial audio setup and limitations](docs/SPATIAL-AUDIO.md)
+and [sensor details](docs/HEAD-TRACKING.md). Direct LDAC remains the default.
+This does not reproduce Sony 360 Reality Audio decoding or personalization.
+The source-PC user heard the fixed probe but rear sounded like front; perceptual
+head anchoring still needs validation. Version 0.3.1 lacks these newer tools.
 
 ## Build and contribute
 
@@ -66,6 +68,7 @@ See [build/package instructions](xm5/README.md) and [CONTRIBUTING.md](CONTRIBUTI
 On Windows with Visual Studio C++ tools and .NET 10:
 
 ```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File spatial\restore-openal.ps1
 .\build.cmd
 powershell -NoProfile -ExecutionPolicy Bypass -File xm5\test-portable.ps1
 dotnet build ui/LdacConfig -c Release

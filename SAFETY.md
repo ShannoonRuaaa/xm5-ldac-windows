@@ -250,3 +250,34 @@ Windows debug output can contain identifiers. Review diagnostics before sharing.
 Stale pose falls back to center and may jump; future renderers need a perceptual
 transition policy. Short capped prediction is not full Bluetooth-latency
 compensation. See HEAD-TRACKING.md in the package or docs/HEAD-TRACKING.md in source.
+
+## 13. Optional binaural route and manual sensor recovery
+
+The new spatial route processes playback-endpoint loopback, not microphone input.
+It never changes default devices automatically. Choose distinct virtual-input and
+headphone-output endpoints and avoid indirect feedback through other listen/relay
+apps. Stop the route before changing drivers or endpoint formats. If it fails,
+select the headphones directly; source apps left on the virtual input may otherwise
+remain silent. No route starts at boot or just because the settings app opens.
+
+The default −18 dB processing headroom, output limiter and digital clamps are
+not hearing protection or loudness calibration. Keep headphone volume low for
+tests. Generic HRTFs can confuse front/back or sound unnatural; stop if the sound
+or head-motion response is uncomfortable. Bluetooth delay plus capture/queue/DSP
+latency can make tracking feel delayed. Head pose may become stale when playback
+stops; fallback and recentering can shift the apparent scene. This is not a
+Sony-certified renderer, personalized HRTF or 360 Reality Audio decoder.
+
+OpenAL Soft is an independently replaceable local DLL. Do not load untrusted DLL
+replacements or copy it into Windows system directories. Release archives retain
+its license notices and corresponding source. Restore scripts verify pinned
+archive hashes; hashes alone are not a security audit or publisher approval.
+
+`xm5-sensor-recovery` is a separate **manual administrator tool**, never invoked
+by setup, the settings UI or audio helpers. It changes the Windows driver binding
+for exactly one identified Sony head-tracker collection; it does not alter audio
+profile drivers or firmware. Apply requires the observed Code 10 state and a
+unique hardware-ID match. Review `--inspect`, preserve the current binding, and
+have the documented `--restore` procedure and normal Windows recovery available.
+Driver changes can require reconnect/reboot and can fail. Code 10 by itself is
+not justification for broad force-installs or a diagnosis of physical failure.

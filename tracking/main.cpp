@@ -169,7 +169,9 @@ int main(int argc, char **argv) {
         std::cout<<frame<<"\n"; std::cout.flush();
         if(port && sendto(socket.value,frame.data(),static_cast<int>(frame.size()),0,
                           reinterpret_cast<sockaddr*>(&destination),sizeof(destination))==SOCKET_ERROR) {result=5;break;}
-        if(!simulate && elapsed>5 && (!pose.fresh || (source=="hid"?!hid.connected():!sensors.connected()))) {
+        // The consumer falls back immediately when stale; allow a brief radio
+        // gap to recover rather than terminating at the 250 ms freshness limit.
+        if(!simulate && elapsed>5 && (pose.accepted==0 || pose.ageMs>5000 || (source=="hid"?!hid.connected():!sensors.connected()))) {
             std::cerr << "No fresh tracking data; stopped without changing audio.\n"; result=4; break;
         }
         next+=std::chrono::milliseconds(50);
