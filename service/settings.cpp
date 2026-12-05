@@ -291,9 +291,11 @@ void WriteStatus(const std::string &address, const LinkInfo &link, int bitDepth,
         return;
     fprintf(f, "{ \"codec\": \"%s\", \"channelMode\": \"%s\", \"sampleRate\": %u, \"bitDepth\": %d, \"bitrateKbps\": %d,\n"
                "  \"streaming\": %s, \"quality\": \"%s\", \"droppedPackets\": %llu,\n"
+               "  \"inputPeak\": %.9g, \"idleThreshold\": %.9g,\n"
                "  \"avrcp\": \"%s\", \"absoluteVolume\": %s, \"volumeDb\": %.1f, \"muted\": %s }\n",
             link.codec.c_str(), LinkChannelMode(link).c_str(), link.sampleRate, bitDepth, kbps,
             s.streaming ? "true" : "false", s.quality.c_str(), s.dropped,
+            s.inputPeak, s.idleThreshold,
             s.avrcp >= 0 && s.avrcp < 6 ? avrcp[s.avrcp] : "unknown", s.absoluteVolume ? "true" : "false", s.volumeDb,
             s.muted ? "true" : "false");
     fclose(f);

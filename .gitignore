@@ -7,3 +7,15 @@ captures/
 btp/
 __pycache__/
 driver/packages/
+*.pfx
+*.p12
+*.key
+*.dmp
+*.etl
+*.btsnoop
+*.pcm
+*.zip
+*.exe
+*.sys
+*.cat
+*.cer

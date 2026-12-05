@@ -1,0 +1,30 @@
+name: Bug report
+description: Report a reproducible audio, installation or driver problem
+body:
+  - type: markdown
+    attributes:
+      value: "Read SAFETY.md. Do not attach keys, private audio, tokens or unreviewed dumps. Report vulnerabilities privately via Security."
+  - type: input
+    id: version
+    attributes:
+      label: Release or source commit
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Windows build, Bluetooth adapter and headset model
+      description: Redact device addresses and personal identifiers.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps, expected behavior and observed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Minimal redacted diagnostics and recovery outcome
+      description: Distinguish audible results from counters. Initially share a crash stop code rather than a full dump.

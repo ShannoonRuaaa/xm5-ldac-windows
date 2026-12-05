@@ -65,6 +65,8 @@ struct SessionInfo {
     bool absoluteVolume = false;
     double volumeDb = 0;
     bool muted = false;
+    float inputPeak = 0;       // peak source PCM since the last status update
+    float idleThreshold = 0;   // format-dependent activity threshold
 };
 
 void WriteStatus(const std::string &address, const LinkInfo &link, int bitDepth, int kbps, const SessionInfo &s);
@@ -87,10 +89,11 @@ public:
     // Called after the stream (re)starts, which can block for a moment: forget
     // the backlog that built up meanwhile instead of bursting it into the link.
     virtual void Resync() {}
-    // True when data arrives only while something plays (the driver endpoint):
-    // then any data counts as sound, however quiet. Otherwise (loopback, files)
-    // the stream starts on a signal above the silence threshold.
+    // Driver endpoint semantics (also enables polling its volume/open state).
     virtual bool DataMeansSound() const { return false; }
+    // Integer endpoint formats allow one LSB of mixer dither. Floating point
+    // uses exact zero; loopback/files retain their existing noise threshold.
+    virtual float ActivityThreshold() const { return 1e-4f; }
     // Whether the producer keeps its stream open (the endpoint: an application
     // has it open, even paused). Polled on every pass, keep it cheap.
     virtual bool StreamOpen() { return false; }
@@ -133,6 +136,9 @@ public:
     // Back to the chosen quality with a fresh ABR state, once the start-up
     // stall is over (see the warm-up in session.cpp).
     virtual void ResetQuality() {}
+    // Apply encoder-only settings without restarting the RTP stream. False
+    // with an empty error means a replacement encoder is required.
+    virtual bool UpdateSettings(const DeviceSettings &, std::string &) { return false; }
     virtual std::string Describe() const = 0;  // configuration, for the log
     virtual std::string Quality() const = 0;   // current quality step, for the log
     virtual int NominalKbps() const = 0;

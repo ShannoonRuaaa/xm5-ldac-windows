@@ -2,6 +2,7 @@
 // then the capture/encode/send loop until the source ends, the caller stops it,
 // the link goes away or the settings need a new stream configuration.
 #include "svc.h"
+#include "activity.h"
 
 #include <windows.h>
 #include <avrt.h>
@@ -115,7 +116,8 @@ SessionEnd RunSession(const SessionOptions &o, const std::atomic<bool> &stop, st
     std::vector<std::vector<uint8_t>> packets;
 
     using Clock = std::chrono::steady_clock;
-    auto start = Clock::now(), lastSound = start, nextTick = start, nextCheck = start + std::chrono::seconds(1);
+    auto start = Clock::now(), nextTick = start, nextCheck = start + std::chrono::seconds(1);
+    StreamActivity activity;
     auto nextReport = start + std::chrono::seconds(o.reportSeconds);
     bool streaming = false;
     SessionEnd end = SessionEnd::Stopped;
@@ -143,9 +145,8 @@ SessionEnd RunSession(const SessionOptions &o, const std::atomic<bool> &stop, st
     auto startedAt = start, nextTrace = start;  // -v: queue trace for 3 s after START
     double maxGapMs = 0;
     unsigned maxQueue = 0;
-    // While started the link never idles: gaps in the audio (a paused but open
-    // endpoint stream, an application reopening it, the 3 s before SUSPEND) are
-    // filled with silence, as an idle link stalls for ~0.5 s on the next sound.
+    // Fill short gaps until the hold timer expires. A paused/open endpoint must
+    // eventually SUSPEND rather than occupy radio time with silence indefinitely.
     auto lastFeed = start;
     bool wasHeld = false;
 
@@ -162,6 +163,7 @@ SessionEnd RunSession(const SessionOptions &o, const std::atomic<bool> &stop, st
                     in.size() / 2, streaming ? 1 : 0, warming ? 1 : 0, src->Rate());
         }
         bool real = !in.empty();
+        activity.Observe(in.data(), in.size(), src->ActivityThreshold(), now);
         if (real) {
             if (streaming)
                 maxGapMs = std::max(maxGapMs, std::chrono::duration<double, std::milli>(now - lastData).count());
@@ -188,12 +190,8 @@ SessionEnd RunSession(const SessionOptions &o, const std::atomic<bool> &stop, st
             lastFeed = now;
         }
 
-        float peak = 0;
-        for (float v : in)
-            peak = std::max(peak, std::fabs(v));
-        if (peak > 1e-4f || (src->DataMeansSound() && real) || held)
-            lastSound = now;
-        bool silent = now - lastSound > std::chrono::seconds(settings.holdSeconds);
+        // Observe above, before gap filling or warm-up replaces PCM with zeros.
+        bool silent = !activity.Active(now, settings.holdSeconds);
 
         // START only while there is audio, SUSPEND after 3 s of silence (as the reference does).
         if (!streaming && !silent && !in.empty()) {
@@ -301,6 +299,8 @@ SessionEnd RunSession(const SessionOptions &o, const std::atomic<bool> &stop, st
             si.streaming = streaming;
             si.quality = enc->Quality();
             si.dropped = dropped;
+            si.inputPeak = activity.TakePeak();
+            si.idleThreshold = src->ActivityThreshold();
             WriteStatus(address, info, enc->BitDepth(), enc->NominalKbps(), si);
 
             long long stamp = o.watchSettings ? SettingsStamp() : settingsStamp;
@@ -316,15 +316,21 @@ SessionEnd RunSession(const SessionOptions &o, const std::atomic<bool> &stop, st
                 }
                 // Same stream, new encoder parameters (quality, ABR, bit depth).
                 settings = fresh;
-                if (!makeEncoder(enc)) {
+                err.clear();
+                bool updated = enc->UpdateSettings(settings, err);
+                if ((!updated && !err.empty()) || (!updated && !makeEncoder(enc))) {
                     end = SessionEnd::Error;
                     break;
+                }
+                if (updated) {
+                    printf("encoder settings updated in place: %s\n", enc->Describe().c_str());
+                    fflush(stdout);
                 }
             }
         }
         if (now >= nextReport) {
             double t = std::chrono::duration<double>(now - start).count(), span = t - reportStart;
-            printf("%7.1fs %-9s %-4s %4d kbps | %4.0f pkt/s %5.0f kbit/s on air | queue %2u | dropped %llu\n", t,
+            printf("%7.1fs %-9s %-4s %4d kbps | %4.0f pkt/s %5.0f kbit/s submitted | queue %2u | dropped %llu\n", t,
                    streaming ? "streaming" : "suspended", enc->Quality().c_str(), enc->NominalKbps(),
                    (sent - sentAtReport) / span, (sentBytes - bytesAtReport) * 8 / 1000.0 / span,
                    sink->QueueDepth(), dropped);

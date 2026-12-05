@@ -1,0 +1,20 @@
+{
+  "devices": {
+    "00:11:22:33:44:55": {
+      "driver": "Ldac",
+      "codec": "LDAC",
+      "allowMono": false,
+      "allowStereo": true,
+      "rate44": true,
+      "rate48": true,
+      "rate88": true,
+      "rate96": true,
+      "bits16": true,
+      "bits24": true,
+      "channelMode": "Stereo",
+      "quality": "HQ",
+      "adaptive": true,
+      "holdSeconds": 3
+    }
+  }
+}

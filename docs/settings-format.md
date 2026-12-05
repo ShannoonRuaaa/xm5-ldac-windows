@@ -33,7 +33,7 @@
 | `bits16/24` | формат PCM на входе `ldacBT_init_handle_encode` (`S16`/`S24`) |
 | `quality` | `LDACBT_EQMID_MQ/SQ/HQ`, меняется на лету через `ldacBT_set_eqmid` |
 | `adaptive` | `ldac_ABR_Proc(..., flagEnable = 1)` |
-| `holdSeconds` | сколько секунд держать поток в START после последнего звука, если поток Windows уже закрыт (1–600, по умолчанию 3). Пока поток Windows открыт, передача держится и без этого |
+| `holdSeconds` | Seconds to keep START after the last source signal (1–600, default 3), even if Windows keeps its endpoint open. Zero PCM and generated silence do not reset the timer. Integer endpoint detection allows one LSB of mixer dither. |
 
 Утилита не даёт снять последний флажок в группе, поэтому пустых масок в файле не бывает.
 

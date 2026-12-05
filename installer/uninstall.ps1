@@ -36,21 +36,30 @@ foreach ($block in ($list -split "(\r?\n){2,}")) {
 pnputil /scan-devices | Out-Null
 
 Step 'Removing the test certificate'
-foreach ($store in 'Root', 'TrustedPublisher') {
-    Get-ChildItem "Cert:\LocalMachine\$store" | Where-Object { $_.Subject -eq 'CN=LdacA2dp Test' } | Remove-Item -ErrorAction SilentlyContinue
+$certificateFile = Join-Path $dst 'driver\LdacA2dpTest.cer'
+if (Test-Path -LiteralPath $certificateFile) {
+    $thumbprint = (New-Object Security.Cryptography.X509Certificates.X509Certificate2($certificateFile)).Thumbprint
+    foreach ($store in 'Root', 'TrustedPublisher') {
+        Remove-Item -LiteralPath "Cert:\LocalMachine\$store\$thumbprint" -ErrorAction SilentlyContinue
+    }
 }
 
 Step 'Removing files, shortcut and the Installed apps entry'
 Remove-Item (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\LDAC A2DP.lnk') -ErrorAction SilentlyContinue
 Remove-Item $arpKey -Recurse -ErrorAction SilentlyContinue
-# this script may run from $dst: remove the rest once it has exited
-if ($PSScriptRoot -eq $dst) {
-    Start-Process cmd.exe -ArgumentList "/c timeout /t 2 >nul & rmdir /s /q `"$dst`"" -WindowStyle Hidden
-} else {
-    Remove-Item $dst -Recurse -Force -ErrorAction SilentlyContinue
+$resolvedDestination = [IO.Path]::GetFullPath($dst)
+$expectedDestination = [IO.Path]::Combine([IO.Path]::GetFullPath($env:ProgramFiles), 'LdacA2dp')
+if ($resolvedDestination -ne $expectedDestination) { throw 'Unexpected uninstall directory.' }
+if (Test-Path -LiteralPath $resolvedDestination) {
+    Remove-Item -LiteralPath $resolvedDestination -Recurse -Force -ErrorAction SilentlyContinue
 }
 if ($RemoveSettings) {
-    Remove-Item (Join-Path $env:ProgramData 'LdacA2dp') -Recurse -Force -ErrorAction SilentlyContinue
+    $settingsDestination = [IO.Path]::GetFullPath((Join-Path $env:ProgramData 'LdacA2dp'))
+    $expectedSettings = [IO.Path]::Combine([IO.Path]::GetFullPath($env:ProgramData), 'LdacA2dp')
+    if ($settingsDestination -ne $expectedSettings) { throw 'Unexpected settings directory.' }
+    if (Test-Path -LiteralPath $settingsDestination) {
+        Remove-Item -LiteralPath $settingsDestination -Recurse -Force -ErrorAction SilentlyContinue
+    }
 } else {
     Write-Host "Settings kept in $env:ProgramData\LdacA2dp (uninstall.ps1 -RemoveSettings deletes them)."
 }

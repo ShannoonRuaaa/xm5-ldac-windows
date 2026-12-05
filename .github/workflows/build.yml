@@ -1,21 +1,30 @@
-name: build
-
+name: Build and test
 on:
   push:
   pull_request:
-
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   core:
-    name: Protocol core, codecs, service, tests
+    name: Protocol, codecs, service and installer fixtures
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Build and test (build.cmd)
+      - name: Build and CTest
         shell: cmd
         run: build.cmd
-
+      - name: Installer fixtures and PowerShell syntax
+        shell: powershell
+        run: |
+          & .\xm5\test-portable.ps1
+          Get-ChildItem installer,xm5 -Filter *.ps1 | ForEach-Object {
+            $tokens = $null; $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
+            if ($parseErrors) { throw ($parseErrors | Out-String) }
+          }
   utility:
-    name: Settings utility
+    name: Settings application
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -23,15 +32,14 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet build ui/LdacConfig -c Release
-
   driver:
-    name: KMDF driver
+    name: Unsigned x64 kernel build and INF validation
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
-      # The runner image has no WDK; take it (with ACX) from NuGet, see driver/Directory.Build.props.
-      - name: Restore the WDK from NuGet
-        run: nuget restore driver\packages.config -PackagesDirectory driver\packages
-      - name: Build (build_driver.cmd Release)
+      - name: Restore pinned Microsoft WDK
+        shell: powershell
+        run: .\xm5\restore-wdk.ps1
+      - name: Build and validate driver
         shell: cmd
-        run: build_driver.cmd Release
+        run: xm5\build-driver.cmd

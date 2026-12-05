@@ -101,3 +101,17 @@ add_test(NAME avdtp_tests COMMAND avdtp_tests)
 add_executable(service_tests service/tests/service_tests.cpp)
 target_link_libraries(service_tests PRIVATE ldacsvc_core)
 add_test(NAME service_tests COMMAND service_tests)
+
+# Exercise the shipped Sony profile against the real libldac encoder/ABR.
+add_executable(xm5_tests xm5/xm5_tests.cpp)
+target_link_libraries(xm5_tests PRIVATE ldacsvc_core)
+target_compile_definitions(xm5_tests PRIVATE XM5_PROFILE="${CMAKE_CURRENT_SOURCE_DIR}/xm5/settings.json")
+add_test(NAME xm5_tests COMMAND xm5_tests)
+
+# Manual hardware probe, deliberately excluded from unattended CTest runs.
+add_executable(xm5_idle_probe xm5/idle_probe.cpp)
+target_compile_features(xm5_idle_probe PRIVATE cxx_std_17)
+target_link_libraries(xm5_idle_probe PRIVATE ole32 uuid)
+if(MSVC)
+    target_compile_options(xm5_idle_probe PRIVATE /W4 /WX)
+endif()
