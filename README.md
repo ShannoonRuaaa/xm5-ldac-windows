@@ -59,8 +59,11 @@ The settings app exposes Start/Stop/Recenter and mode controls. Tracking starts
 only on request. See [spatial audio setup and limitations](docs/SPATIAL-AUDIO.md)
 and [sensor details](docs/HEAD-TRACKING.md). Direct LDAC remains the default.
 This does not reproduce Sony 360 Reality Audio decoding or personalization.
-The source-PC user heard the fixed probe but rear sounded like front; perceptual
-head anchoring still needs validation. Version 0.3.1 lacks these newer tools.
+The source-PC user heard the fixed probe but rear sounded like front. In a later
+bounded head-turn test, the user confirmed the front sound stayed in the room.
+See [validation scope](docs/SPATIAL-STATUS.md); this does not establish calibrated
+axes, long-term stability or personalized rear placement. Version 0.3.1 lacks
+these newer tools.
 
 ## Build and contribute
 

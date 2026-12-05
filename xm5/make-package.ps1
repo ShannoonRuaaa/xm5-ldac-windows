@@ -1,7 +1,7 @@
 param(
     [switch]$TestSign,
     [switch]$SkipBuild,
-    [string]$Version = '0.5.1',
+    [string]$Version = '0.5.2',
     [string]$DriverDirectory,
     [string]$UtilityPath
 )
@@ -64,6 +64,7 @@ Copy-Item "$root\installer\README.txt" "$out\README.txt" -Force
 foreach ($file in 'LICENSE','NOTICE','SAFETY.md') { Copy-Item "$root\$file" $out }
 Copy-Item "$root\docs\HEAD-TRACKING.md" "$out\HEAD-TRACKING.md"
 Copy-Item "$root\docs\SPATIAL-AUDIO.md" "$out\SPATIAL-AUDIO.md"
+Copy-Item "$root\docs\SPATIAL-STATUS.md" "$out\SPATIAL-STATUS.md"
 foreach ($library in 'libldac','sbc_encoder','sony_head_tracker','openal_soft') {
     New-Item -ItemType Directory "$out\third-party-licenses\$library" -Force | Out-Null
     Get-ChildItem "$root\third_party\$library" -File | Where-Object { $_.Name -match '^(LICENSE|NOTICE|SOURCE.md|COPYING|LICENSE-pffft)$' } |
@@ -86,12 +87,13 @@ $commit = (& git -C $root rev-parse HEAD) -join ''
     sourceCommit=$commit; serviceSha256=(Get-FileHash "$out\ldacsvc.exe").Hash
     spatialRenderer='OpenAL Soft 1.25.2 HRTF, optional fixed/head/bypass'
     openalSha256=(Get-FileHash "$out\soft_oal.dll").Hash
-    perceptualHeadAnchoringVerified=$false
+    sourceMachineHeadAnchoringConfirmed=$true
+    headAnchoringValidationScope='One prepared source-PC listener confirmed a quiet front source stayed in the room during left/right head turns; not calibrated axes, drift, latency or another-PC validation.'
     upstream='https://github.com/yariktop133/ldac-a2dp-windows'
     upstreamCommit='b616e01a514af840e99d454051175b4a50518f54'
     certificateThumbprint=if($signer){$signer.Thumbprint}else{$null}
     certificateExpiryUtc=if($signer){$signer.NotAfter.ToUniversalTime().ToString('o')}else{$null}
-    validation='Fixed HRTF probe audible with reported front/back ambiguity; real pose/audio coexistence measured; perceptual head anchoring pending. No second-PC or HLK qualification.'
+    validation='Fixed probe audible with front/back ambiguity. Prepared head-turn test: listener confirmed room anchoring; 554 fresh reports, zero rejects/discards/underruns, one startup capture gap. No second-PC or HLK qualification.'
 } | ConvertTo-Json -Depth 5 | Set-Content "$out\package-info.json" -Encoding UTF8
 Get-ChildItem -LiteralPath $out -Recurse -File | Sort-Object FullName | ForEach-Object {
     '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName).Hash,$_.FullName.Substring($out.Length+1)

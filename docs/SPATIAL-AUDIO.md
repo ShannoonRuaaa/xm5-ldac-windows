@@ -99,14 +99,20 @@ STATUS_INVALID_PARAMETER under `sensorshidclassdriver.inf`. A deliberately invok
 administrator recovery bound its uniquely matched Sony tracker collection to
 Windows' inbox `input.inf`. Raw HID discovery then succeeded and real reports
 were received. This supports a Windows binding issue; it is not a diagnosis of
-broken headphone hardware. An active-audio test subsequently received 534
-accepted reports, with no rejected reports. Fresh pose drove the HRTF route
-during playback; after audio ended, reports stopped and fixed fallback activated.
-The route reported no queue discards or output underruns and one startup capture
-discontinuity. This is one bounded coexistence test, not calibrated axes or
-perceptual anchoring: the user missed that listening test. Some angles changed
-substantially without a simultaneous known movement reference; investigate
-calibration/drift before treating the scene as correctly world-anchored.
+broken headphone hardware. An earlier active-audio test received 534 accepted
+reports and exercised stale fallback after playback ended; the listener missed
+that test. After the Android coordinate correction, a prepared listener followed
+forward/left/right/forward instructions with a quiet front source and confirmed:
+"Heard it; stayed in the room." The 24-second route received 554 fresh reports,
+zero rejections, queue discards or output underruns, and one startup capture
+discontinuity. This establishes one source-PC perceptual check, not measured axis
+calibration, stationary drift, motion latency or broad headset compatibility.
+
+Before this later test, Windows had returned the collection to its sensor INF
+and Code 10. Reapplying the exact-target recovery succeeded without a reboot.
+The reason for rebinding and persistence across reconnects/reboots are unverified.
+If tracking disappears, inspect the current binding rather than assuming the
+earlier recovery persisted. Recovery is deliberately not automatic.
 
 The optional tool is **never invoked by the installer, UI or renderer**:
 

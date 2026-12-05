@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.5.1 — unreleased
+## 0.5.2 — development package
+
+* Record the prepared source-PC head-turn test: listener confirmed the front sound
+  stayed in the room; 554 fresh reports, zero rejected reports, queue discards or
+  output underruns. Preserve the reported fixed front/rear ambiguity and limits.
+* Document recurrence of the Windows sensor binding failure and successful manual
+  reapplication; do not claim recovery persists across reconnects/reboots.
+* Include the validation scope with the portable package. No runtime code changes.
+
+## 0.5.1 — development package
 
 * Correct the Android reference-to-head input conversion and audio coordinate
   basis; test arbitrary initial tilts and non-commuting recenter sequences.

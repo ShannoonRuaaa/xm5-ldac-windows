@@ -112,17 +112,20 @@ Stale telemetry falls back to an identity orientation and `fresh=false`; that
 fallback itself is not perceptually smoothed. A renderer must choose an appropriate
 fade/freeze/recenter policy. Gyro prediction cannot reliably cancel the full LDAC
 playback delay (the source PC reported ~200 ms sink delay). No end-to-end
-head-motion latency or positional correctness on live hardware is claimed.
+head-motion latency or calibrated positional accuracy on live hardware is claimed.
 
 ## Hardware status and safety
 
 The source PC initially exposed an XM5 `HID Custom Sensor` with Code 10 while its
 Bluetooth parent started normally. Explicit, narrowly targeted inbox-driver
 recovery made raw HID reports available. **Code 10 is a Windows device-start
-failure, not proof of a broken physical sensor.** A bounded active-audio test
-received 534 reports while the HRTF/LDAC route ran, then stale fallback after
-playback ended. Coordinate calibration, drift and perceptual anchoring remain
-unverified. See SPATIAL-AUDIO.md for the separate manual recovery tool and limits.
+failure, not proof of a broken physical sensor.** An earlier bounded active-audio
+test received 534 reports, then stale fallback after playback ended. After the
+coordinate correction, a prepared left/right movement test received 554 fresh
+reports and the listener confirmed the front source stayed in the room. Measured
+axis calibration, stationary drift and latency remain unverified. Windows had
+rebound the sensor INF before that test; targeted manual recovery worked again,
+but persistence is unverified. See SPATIAL-AUDIO.md for the tool and limits.
 
 Tracking is user-mode and does not itself require our test-signed LDAC driver or
 new certificate trust. Running LDAC still has its separate development-driver

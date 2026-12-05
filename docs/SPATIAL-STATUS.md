@@ -1,21 +1,22 @@
 # Spatial implementation and verification status
 
-The goal is **not complete**. Implementation is progressing toward both fixed
-and real head-tracked listening, including user-facing modes, safe fallback and
-repeatable build/package instructions. Do not equate generic HRTF output or
-passing tests with successful world-anchored listening.
+Fixed and head-tracked rendering are implemented with explicit modes, bounded
+output, stale fallback and repeatable build/package instructions. A prepared
+source-PC listener has now confirmed a front sound stayed in the room during
+head turns. This is a bounded perceptual check, not a calibrated spatial-audio
+qualification. The remaining limits below are part of the handoff.
 
 | Requirement | Current evidence | Remaining work |
 |---|---|---|
 | Actual binaural renderer | OpenAL Soft HRTF is explicitly enabled; panning-only fallback is refused. Fixed, turned/stale, surround, bypass, gain/invalid-input tests pass. | Longer program-material evaluation; generic front/back ambiguity persists for the source listener. |
 | Continuous audio | Identical impulse output for 1/128/480/1024/4096-frame blocks, no callback starvation. Real 7.1-loopback → XM5 route ran with no queue discards/underruns in bounded tests. | Longer clock-drift and interference tests; one startup capture discontinuity is reported. |
 | Fixed listening | User heard the quiet FL/center/FR/rear-L/rear-R probe. | User said rear sounded like front; no claim of reliable rear externalization. |
-| Real pose → audio | After manual target-specific inbox-driver recovery, 534 accepted real reports during active quiet audio; fresh pose used by the HRTF route, then stale/fixed fallback after playback ended. | Known physical movement/reference test; user missed the latest head-listening test. Inspect calibration/drift before claiming correct axes/room anchoring. |
-| Mode controls | Settings window visibly opens stopped with CABLE Input and XM5 destination. Start, live bypass and Stop were exercised through UI; queue counters stayed healthy. | Exercise head/recenter controls with a prepared listener and live source. |
+| Real pose → audio | After coordinate correction and explicit manual recovery, a 24-second front-source route received 554 fresh reports, zero rejects/discards/underruns and one startup capture discontinuity. Listener followed forward/left/right/forward instructions and confirmed the sound stayed in the room. Earlier 534-report run separately exercised stale fallback. | No instrumented physical-axis calibration, stationary-drift measurement or latency qualification. |
+| Mode controls | Settings window opens stopped with distinct CABLE Input and XM5 destination. Start, live bypass and Stop exercised through UI; head mode and pipe recenter exercised with the prepared listener. User then requested an active head-tracked music session, started through the UI. | Music evaluation is listener feedback, not an automated perceptual metric. |
 | Source safety/defaults | No default-output mutation or audio service/kernel replacement. Gain −18 dB, available OpenAL limiter, finite checks/clamps, bounded queues and clear stale status. | Full safety is not proved; no hearing calibration, security audit or broad hardware validation. |
-| Recovery | Separate exact-target inspect/apply/restore tool. Normal UI/installer never invokes it. Source sensor moved from Code 10 sensor INF to healthy raw HID collection. | A real restore/reapply cycle remains untested; document recovery risks. |
-| Automated validation | All eight CTest suites pass locally; WPF build/publish and portable fixtures pass. | Remote CI after publishing this renderer commit. |
-| Distribution | Source and dependency notices/build scripts updated; corresponding OpenAL source retained. | Verify the new spatial-enabled archive and its runtime UI path. Do not replace earlier releases silently. |
+| Recovery | Separate exact-target inspect/apply/restore tool; never invoked automatically. Source sensor initially recovered to raw HID, later returned to the failing sensor INF, and manual reapplication succeeded without reboot. | Cause and persistence unverified. Explicit restore command remains untested; recurrence does not prove physical sensor failure. |
+| Automated validation | All eight local CTest suites pass; WPF publish and portable fixtures pass. Clean Windows CI passed native/tests/installer, WPF, kernel/INF jobs for implementation commit 3118b419fa3c176b16f1ab62268f85778994c461 (run 47495383385). | No HLK or broad hardware qualification. |
+| Distribution | Portable archive integrity verified, including pinned OpenAL runtime/source and notices. UI helper checked against corrected native build before music session. | Installation on another PC remains untested. Earlier archives remain unchanged. |
 
 Raw source-machine counters and sensor identity backup are kept under ignored
 `build/spatial-evidence/`, not committed or shipped. No audio was recorded.
@@ -32,11 +33,21 @@ and distinguishes nodding about X from tilting about Y. Telemetry becomes
 
 106 pose checks now include arbitrary initial tilts and non-commuting recenter
 sequences. All eight local suites pass. Invalid external renderer poses now
-fall back and recover on later valid input. Hardware perceptual validation has
-not been repeated; the latest read-only query found no available tracker. This
-does not diagnose why the interface is currently unavailable.
+fall back and recover on later valid input. The subsequent prepared listening
+test used this corrected convention, not the old 0.5.0 code.
 
-Next experiment: with an attentive listener facing forward, recenter, verify
-raw yaw/pitch/roll sign against deliberate movements, compare fixed vs head mode
-on a steady virtual-front source, and record whether the apparent sound remains
-in the room. Keep processing off/direct after testing unless explicitly requested.
+## Listening result and current session
+
+On 2026-12-05 the listener answered "Heard it; stayed in the room" after the
+bounded front-source head-turn check. No audio was recorded. The full result is
+limited to that listener, source PC and test; front/rear ambiguity from the fixed
+probe is unresolved. Long-term drift, pitch/roll accuracy and Bluetooth motion
+latency are not established by this response.
+
+The user then requested that future listening checks enable the effect and use
+their songs, rather than generated tones. Head mode was enabled in the spatial
+UI and Windows playback explicitly switched to CABLE Input for this requested
+session. The renderer itself still never changes the default, and fresh installs
+do not enable routing automatically. To return to direct playback, select
+Headphones (WH-1000XM5) in Windows and stop the route. Closing the spatial window
+stops its helper but does not restore Windows' playback-device selection.
