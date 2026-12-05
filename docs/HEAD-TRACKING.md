@@ -38,6 +38,7 @@ Developer CLI (from a build directory):
 
 ```powershell
 .\xm5-headtrack.exe --list
+.\xm5-headtrack.exe --describe
 .\xm5-headtrack.exe --seconds 30
 .\xm5-headtrack.exe --backend sensor --list
 .\xm5-headtrack.exe --backend sensor --index 0 --seconds 15
@@ -50,6 +51,9 @@ selection. Automatic selection requires exactly one HID device with the Sony
 WH-1000XM5 VID/PID. Sensor API names may not identify the model, so that backend
 requires explicit index selection. Do not run another tracker against the same
 sensor simultaneously. Our helper prevents duplicate live instances of itself.
+`--describe` only enumerates readable descriptor ranges/units for compatible
+trackers, without connecting or enabling reports. It omits device paths and
+addresses; use it to verify fixed-point scaling before diagnosing physical drift.
 
 Default duration is 30 s; `--seconds 0` runs until stopped. R recenters, Q or
 Ctrl+C stops. Redirected stdin accepts `r`/`q`, which the settings app uses. Exit
@@ -68,9 +72,15 @@ on a network port. No UDP socket is opened by default. There is no authenticatio
 another local program can read/spoof local datagrams, so external consumers must
 validate input, bind loopback only, and apply their own stale-data protection.
 
-Schema `xm5.pose.v1` contains `source` (`hid`, `sensor`, `simulated`), `fresh`,
+Schema `xm5.pose.v2` contains `source` (`hid`, `sensor`, `simulated`), `fresh`,
 `ageMs`, accepted/rejected counts, `front` (world-forward transformed into listener
-space), and nested upstream `pose` schema-v2 fields such as quaternion/angles/gyro.
+space), and a nested `pose` object using the upstream field layout. The root
+`orientationConvention` explicitly says `head-to-recentered-world;X-right,Y-forward,Z-up`.
+This is a semantic change from our earlier v1 development telemetry; consumers
+must not apply an OpenTrack axis remap or assume the older orientation convention.
+Yaw is about Z, pitch/nodding about X, and roll/tilting about Y (degrees).
+The nested layout version remains the upstream serialization version, not the
+root coordinate convention version; inspect the root schema when consuming it.
 No raw device path, Bluetooth address or captured audio is included. Device name
 is null rather than asserting an unverified identity. Upstream backend debug
 messages can contain identifiers in Windows debug output; review before sharing.
@@ -80,6 +90,23 @@ The in-process `xm5_pose` library exposes `PoseTracker::Push`, `Snapshot`,
 before HRTF processing, preserve audio timing, handle scene/channel metadata,
 and avoid blocking its real-time callback. This adapter uses a mutex; consumers
 should snapshot outside their hard real-time callback rather than block on it.
+
+### Coordinate convention
+
+[Android's HID protocol](https://source.android.com/docs/core/interaction/sensors/head-tracker-hid-protocol)
+defines rotation-vector input as a reference-to-head transform in radians. Our
+default boundary inverts that transform before recentering/filtering, preserves
+the right-handed X-right/Y-forward/Z-up basis, and emits head-to-recentered-world
+orientation. World-to-listener transforms apply its inverse. OpenTrack's borrowed
+axis/display defaults are not suitable for this full-quaternion audio path.
+
+For a non-identity initial orientation H0 and current head-to-reference orientation
+Ht, our output is H0^-1 × Ht; a world-fixed source uses Ht^-1 × H0. Tests include
+arbitrary initial tilts, rotation about each head axis and non-commuting recenter
+sequences. Uncalibrated gyro-bias integration is disabled; the wrapper does not
+invent a stationary reference or compensate unexplained drift by pulling every
+pose toward center. Physical axis signs and stationary behavior still require
+an attentive known-movement test on the headset.
 
 Stale telemetry falls back to an identity orientation and `fresh=false`; that
 fallback itself is not perceptually smoothed. A renderer must choose an appropriate

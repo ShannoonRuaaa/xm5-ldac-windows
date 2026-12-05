@@ -6,11 +6,28 @@ namespace xm5 {
 static bool Finite(sony::Vec3 v) {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
-PoseTracker::PoseTracker(sony::FilterConfig config) : config_(config), filter_(config) {}
+sony::FilterConfig AudioPoseConfig() {
+    sony::FilterConfig config;
+    // The upstream defaults remap axes for OpenTrack's display convention.
+    // Audio keeps Android's right-handed X-right/Y-forward/Z-up basis.
+    config.axes={{0,1,2},{1,1,1}};
+    // Do not integrate uncalibrated body-frame gyro bias into world orientation.
+    // Stationary calibration must be measured, not inferred from a moving user.
+    config.driftCorrectionPerSecond=0;
+    return config;
+}
+static sony::EulerDegrees HeadAngles(sony::Quaternion orientation) {
+    auto angles=sony::quaternionToEulerDegrees(orientation);
+    // Generic XYZ Euler calls rotation about X "roll". For a head with +Y
+    // forward, nodding/pitch is about X; tilting/roll is about Y.
+    return {angles.yaw,angles.roll,angles.pitch};
+}
+PoseTracker::PoseTracker(sony::FilterConfig config,PoseInput input)
+    : config_(config),input_(input),filter_(config) {}
 bool PoseTracker::Push(sony::MotionSample sample) {
     std::lock_guard<std::mutex> lock(mutex_);
     const double rotation = std::hypot(sample.rotationVector.x, sample.rotationVector.y, sample.rotationVector.z);
-    if (!Finite(sample.rotationVector) || rotation > 100 ||
+    if (!Finite(sample.rotationVector) || rotation > 3.1426 ||
         (sample.angularVelocity && !Finite(*sample.angularVelocity)) ||
         (sample.acceleration && !Finite(*sample.acceleration)) ||
         !std::isfinite(sample.receiveLatencyMs) || !std::isfinite(sample.packetsPerSecond) ||
@@ -24,7 +41,11 @@ bool PoseTracker::Push(sony::MotionSample sample) {
         filter_ = sony::OrientationFilter(config_);
         recenter_ = false;
     }
+    if(input_==PoseInput::AndroidReferenceToHead) {
+        sample.rotationVector={-sample.rotationVector.x,-sample.rotationVector.y,-sample.rotationVector.z};
+    }
     latest_ = filter_.process(sample);
+    latest_.euler=HeadAngles(latest_.orientation);
     have_ = true; ++accepted_; return true;
 }
 void PoseTracker::Recenter() {
@@ -48,7 +69,7 @@ Pose PoseTracker::Snapshot(std::chrono::steady_clock::time_point now, double sta
         double scale = speed > 20 ? 20 / speed : 1;
         auto delta = sony::rotationVectorToQuaternion({angular.x * dt * scale, angular.y * dt * scale, angular.z * dt * scale});
         pose.sample.orientation = sony::normalize(sony::multiply(latest_.orientation, delta));
-        pose.sample.euler = sony::quaternionToEulerDegrees(pose.sample.orientation);
+        pose.sample.euler = HeadAngles(pose.sample.orientation);
         pose.sample.rotationVector = sony::quaternionToRotationVector(pose.sample.orientation);
     }
     if (!pose.fresh) {

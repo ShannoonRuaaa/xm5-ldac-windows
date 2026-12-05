@@ -5,6 +5,10 @@
 #include <mutex>
 
 namespace xm5 {
+// Android 0x0544 maps reference -> head. Rendered pose maps head -> the
+// recentered world; it must be inverted before filtering/recentering.
+enum class PoseInput { AndroidReferenceToHead, HeadToReference };
+sony::FilterConfig AudioPoseConfig();
 struct Pose {
     sony::MotionSample sample{};
     bool fresh = false;
@@ -16,7 +20,8 @@ struct Pose {
 // never touches PCM or calls an OS/device API from a render/audio thread.
 class PoseTracker {
 public:
-    explicit PoseTracker(sony::FilterConfig config = {});
+    explicit PoseTracker(sony::FilterConfig config = AudioPoseConfig(),
+                         PoseInput input = PoseInput::AndroidReferenceToHead);
     bool Push(sony::MotionSample sample);
     Pose Snapshot(std::chrono::steady_clock::time_point now,
                   double staleMs = 250, double predictionMs = 0) const;
@@ -24,6 +29,7 @@ public:
 private:
     mutable std::mutex mutex_;
     sony::FilterConfig config_;
+    PoseInput input_;
     sony::OrientationFilter filter_;
     sony::MotionSample latest_{};
     bool have_ = false;

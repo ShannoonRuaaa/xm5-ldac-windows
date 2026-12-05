@@ -177,7 +177,10 @@ bool SpatialRenderer::Process(const float *input,size_t frames,SpatialMode mode,
         if(!s.api.alcMakeContextCurrent(s.context))throw std::runtime_error("HRTF context lost");
         const double duration=static_cast<double>(frames)/s.config.rate;
         sony::Quaternion desired{};
-        s.stats.trackingFresh=mode==SpatialMode::HeadTracked && pose.fresh;
+        const auto &q=pose.sample.orientation;
+        const double norm=std::hypot(std::hypot(q.w,q.x),std::hypot(q.y,q.z));
+        s.stats.trackingFresh=mode==SpatialMode::HeadTracked && pose.fresh &&
+            std::isfinite(norm) && norm>1e-8;
         if(s.stats.trackingFresh)desired=pose.sample.orientation;
         // Pose/mode changes and stale fallback slew over ~50 ms, avoiding a jump.
         s.rotation=sony::slerp(s.rotation,desired,1-std::exp(-duration/0.05));

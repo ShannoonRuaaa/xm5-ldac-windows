@@ -88,6 +88,18 @@ int main() {
             for(float value:output)CHECK(std::isfinite(value)&&std::fabs(value)<=0.95f);
         }
         CHECK(renderer.Stats().invalidSamples>=2);
+        // A bad external pose must fall back rather than poison the HRTF
+        // orientation and silence all subsequent audio until reinitialization.
+        xm5::Pose invalidPose;invalidPose.fresh=true;
+        invalidPose.sample.orientation.x=std::numeric_limits<double>::quiet_NaN();
+        CHECK(renderer.Process(full.data(),480,xm5::SpatialMode::HeadTracked,invalidPose,output,error));
+        CHECK(!renderer.Stats().trackingFresh);
+        invalidPose.sample.orientation={0,0,0,0};
+        CHECK(renderer.Process(full.data(),480,xm5::SpatialMode::HeadTracked,invalidPose,output,error));
+        CHECK(!renderer.Stats().trackingFresh);
+        invalidPose.sample.orientation={};
+        CHECK(renderer.Process(full.data(),480,xm5::SpatialMode::HeadTracked,invalidPose,output,error));
+        CHECK(renderer.Stats().trackingFresh);
         CHECK(!renderer.Process(nullptr,1,xm5::SpatialMode::Fixed,{},output,error));
         CHECK(!renderer.Process(full.data(),4097,xm5::SpatialMode::Fixed,{},output,error));
         xm5::SpatialConfig bad=stereo;bad.channelMask=0;CHECK(!renderer.Open(bad,error));

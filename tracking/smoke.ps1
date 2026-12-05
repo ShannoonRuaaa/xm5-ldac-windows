@@ -20,7 +20,9 @@ $process = Launch '--simulate --seconds 0'
 try {
     $errors = $process.StandardError.ReadToEndAsync()
     for ($i=0; $i -lt 12; $i++) { $frame = Frame $process }
-    if ($frame.source -ne 'simulated' -or -not $frame.fresh -or $frame.schema -ne 'xm5.pose.v1') { throw 'Invalid simulation label/schema' }
+    if ($frame.source -ne 'simulated' -or -not $frame.fresh -or $frame.schema -ne 'xm5.pose.v2') { throw 'Invalid simulation label/schema' }
+    if ($frame.orientationConvention -ne 'head-to-recentered-world;X-right,Y-forward,Z-up') { throw 'Invalid pose convention' }
+    if ($frame.pose.yprDegrees[0] -lt 5 -or $frame.front[0] -lt 0) { throw 'Android-to-audio yaw direction is inverted' }
     if ([Math]::Abs($frame.pose.yprDegrees[0]) -lt 5) { throw 'Simulation did not move' }
     $before = $frame.accepted
     $process.StandardInput.WriteLine('r'); $process.StandardInput.Flush()
@@ -46,7 +48,7 @@ try {
     if (-not $received.Wait(2000)) { throw 'Missing loopback telemetry' }
     $packet = $received.Result
     $frame = [Text.Encoding]::UTF8.GetString($packet.Buffer) | ConvertFrom-Json
-    if ($frame.source -ne 'simulated' -or $frame.schema -ne 'xm5.pose.v1' -or
+    if ($frame.source -ne 'simulated' -or $frame.schema -ne 'xm5.pose.v2' -or
         -not $packet.RemoteEndPoint.Address.Equals([Net.IPAddress]::Loopback)) { throw 'Invalid loopback source/schema' }
     if (-not $process.WaitForExit(3000) -or $process.ExitCode -ne 0) { throw 'UDP simulation failed' }
 } finally {

@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.5.0 — unreleased
+## 0.5.1 — unreleased
+
+* Correct the Android reference-to-head input conversion and audio coordinate
+  basis; test arbitrary initial tilts and non-commuting recenter sequences.
+  Telemetry is `xm5.pose.v2` to identify the changed convention.
+* Reject invalid external quaternions at the renderer boundary without poisoning
+  future valid audio. Add read-only descriptor range diagnostics.
+
+## 0.5.0 — development package
 
 * Add OpenAL Soft HRTF rendering, explicit WASAPI surround-loopback to headphones,
   fixed/head/bypass modes, safe gain, stale-pose fallback and a spatial control UI.

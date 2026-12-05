@@ -28,14 +28,14 @@ struct Socket {
 static std::string Frame(const xm5::Pose &pose, const std::string &source) {
     auto front = xm5::WorldToListener({0,1,0}, pose);
     // Only numeric values and constant labels; no PnP paths, addresses or audio.
-    char prefix[256];
-    sprintf_s(prefix, "{\"schema\":\"xm5.pose.v1\",\"source\":\"%s\",\"fresh\":%s,\"ageMs\":%.3f,\"accepted\":%llu,\"rejected\":%llu,\"front\":[%.9g,%.9g,%.9g],\"pose\":",
+    char prefix[512];
+    sprintf_s(prefix, "{\"schema\":\"xm5.pose.v2\",\"orientationConvention\":\"head-to-recentered-world;X-right,Y-forward,Z-up\",\"source\":\"%s\",\"fresh\":%s,\"ageMs\":%.3f,\"accepted\":%llu,\"rejected\":%llu,\"front\":[%.9g,%.9g,%.9g],\"pose\":",
               source.c_str(), pose.fresh ? "true" : "false", pose.ageMs,
               pose.accepted, pose.rejected, front.x, front.y, front.z);
     return std::string(prefix) + sony::toJson(pose.sample, "null") + "}";
 }
 int main(int argc, char **argv) {
-    bool list = false, simulate = false;
+    bool list = false, describe = false, simulate = false;
     double seconds = 30, predictionMs = 0;
     int index = -1, port = 0;
     std::string backend = "auto";
@@ -45,6 +45,7 @@ int main(int argc, char **argv) {
             auto next = [&]() -> std::string { if (++i >= argc) throw std::runtime_error("missing argument"); return argv[i]; };
             auto number = [&]() { auto value=next(); size_t used=0; double n=std::stod(value,&used); if(used!=value.size() || !std::isfinite(n)) throw std::runtime_error("invalid number"); return n; };
             if (arg=="--list") list=true;
+            else if (arg=="--describe") {list=true;describe=true;}
             else if (arg=="--simulate") simulate=true;
             else if (arg=="--seconds") seconds=number();
             else if (arg=="--predict-ms") predictionMs=number();
@@ -52,7 +53,7 @@ int main(int argc, char **argv) {
             else if (arg=="--index") { double n=number(); if(n<0 || n>1000 || n!=std::floor(n)) throw std::runtime_error("invalid index"); index=static_cast<int>(n); }
             else if (arg=="--udp-port") { double n=number(); if(n<1 || n>65535 || n!=std::floor(n)) throw std::runtime_error("invalid port"); port=static_cast<int>(n); }
             else if (arg=="--help") {
-                std::cout << "xm5-headtrack [--list] [--backend auto|hid|sensor] [--index N] [--seconds N]\n"
+                std::cout << "xm5-headtrack [--list|--describe] [--backend auto|hid|sensor] [--index N] [--seconds N]\n"
                              "              [--simulate] [--udp-port N] [--predict-ms 0..30]\n"
                              "Explicit tracking only; default 30 seconds, 0 until Ctrl+C. R recenters.\n"
                              "UDP is opt-in and loopback-only. No audio effect is enabled.\n"; return 0;
@@ -94,7 +95,21 @@ int main(int argc, char **argv) {
                 if(!first) std::cout<<","; first=false;
                 std::cout << "{\"index\":"<<i<<",\"backend\":\"hid\",\"sonyXm5Id\":"
                           <<((d.vendorId==0x054c && d.productId==0x0df0)?"true":"false")
-                          <<",\"accessDenied\":"<<(d.accessDenied?"true":"false")<<"}";
+                          <<",\"accessDenied\":"<<(d.accessDenied?"true":"false");
+                if(describe) {
+                    std::cout<<",\"fields\":[";
+                    bool firstField=true;
+                    for(const auto &f:d.fields)if(!f.feature && f.usagePage==0x20) {
+                        if(!firstField)std::cout<<",";firstField=false;
+                        std::cout<<"{\"usage\":"<<f.usage<<",\"reportId\":"<<unsigned(f.reportId)
+                                 <<",\"count\":"<<f.reportCount<<",\"bits\":"<<f.bitSize
+                                 <<",\"logicalMin\":"<<f.logicalMin<<",\"logicalMax\":"<<f.logicalMax
+                                 <<",\"physicalMin\":"<<f.physicalMin<<",\"physicalMax\":"<<f.physicalMax
+                                 <<",\"unitExponent\":"<<int(f.unitExponent)<<"}";
+                    }
+                    std::cout<<"]";
+                }
+                std::cout<<"}";
             }
             for(size_t i=0;i<validSensor.size();++i) {
                 if(!first) std::cout<<","; first=false;
@@ -159,7 +174,8 @@ int main(int argc, char **argv) {
         if(stopped) break;
         if(simulate) {
             sony::MotionSample sample;
-            sample.rotationVector={0,0,0.5*std::sin(elapsed)};
+            // Simulate protocol reference->head input for a physical +Z turn.
+            sample.rotationVector={0,0,-0.5*std::sin(elapsed)};
             sample.angularVelocity=sony::Vec3{0,0,0.5*std::cos(elapsed)};
             sample.receivedAt=now; sample.packetsPerSecond=20;
             tracker.Push(sample);

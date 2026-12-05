@@ -64,6 +64,11 @@ capture gaps, discarded frames and output underruns. It contains no captured
 audio. Stream/device errors stop the route rather than silently choosing an
 unrelated output. No sensor reporting is enabled in fixed/bypass mode.
 
+The sensor boundary follows Android's reference-to-head convention and converts
+to a recentered head-to-world quaternion; the renderer applies its inverse to
+source directions. It does not use the borrowed OpenTrack axis/display remap.
+See HEAD-TRACKING.md for schema-v2 telemetry and non-identity recenter tests.
+
 ## Gain, timing and perceptual limits
 
 Default gain is 0.125 (−18.06 dB) to allow channel summation headroom. OpenAL's

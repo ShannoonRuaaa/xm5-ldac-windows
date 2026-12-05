@@ -21,6 +21,21 @@ Raw source-machine counters and sensor identity backup are kept under ignored
 `build/spatial-evidence/`, not committed or shipped. No audio was recorded.
 The earlier tracking-only release/package does not contain this renderer.
 
+## Coordinate-boundary correction
+
+The 0.5.1 development code supersedes the 0.5.0 package for head mode. An audit
+against Android's HID protocol found the borrowed OpenTrack remap was being used
+in the full-quaternion audio path. The corrected boundary keeps Android's
+right-handed head basis, inverts reference-to-head input before recentering,
+and distinguishes nodding about X from tilting about Y. Telemetry becomes
+`xm5.pose.v2` with an explicit orientation-convention label.
+
+106 pose checks now include arbitrary initial tilts and non-commuting recenter
+sequences. All eight local suites pass. Invalid external renderer poses now
+fall back and recover on later valid input. Hardware perceptual validation has
+not been repeated; the latest read-only query found no available tracker. This
+does not diagnose why the interface is currently unavailable.
+
 Next experiment: with an attentive listener facing forward, recenter, verify
 raw yaw/pitch/roll sign against deliberate movements, compare fixed vs head mode
 on a steady virtual-front source, and record whether the apparent sound remains

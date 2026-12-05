@@ -31,7 +31,7 @@ public certificate. It does not add Root/TrustedPublisher trust. Keep the privat
 key private. Omitting `-TestSign` produces a build archive that the installer
 will refuse if unsigned; unsigned CI artifacts are not installable releases.
 
-Output: `build/package/XM5-LDAC-0.5.0-Windows-x64.zip`, adjacent hash and validation
+Output: `build/package/XM5-LDAC-0.5.1-Windows-x64.zip`, adjacent hash and validation
 receipt. The package contains a self-contained settings application, service,
 driver, generic destination profile, complete safety guide, license notices,
 checksums, compatibility check and uninstall script. Existing output is never

@@ -15,7 +15,7 @@ int main() {
     const auto t=steady_clock::time_point{}+seconds(10);
     sony::FilterConfig config;
     config.axes={{0,1,2},{1,1,1}}; config.smoothing=1; config.driftCorrectionPerSecond=0;
-    xm5::PoseTracker tracker(config);
+    xm5::PoseTracker tracker(config,xm5::PoseInput::HeadToReference);
     CHECK(!tracker.Snapshot(t).fresh);
     sony::MotionSample sample;
     sample.receivedAt=t;
@@ -61,6 +61,43 @@ int main() {
     CHECK(!stale.fresh); CHECK(!stale.sample.angularVelocity);
     Near(xm5::WorldToListener({0,1,0},stale),{0,1,0});
     CHECK(!tracker.Snapshot(sample.receivedAt,std::numeric_limits<double>::quiet_NaN()).fresh);
+    // Exercise the real Android input convention at an arbitrary non-commuting
+    // reference orientation. Identity-center tests alone miss inversion/order bugs.
+    auto h0=sony::rotationVectorToQuaternion({0.45,-0.3,0.2});
+    auto androidSample=[&](sony::Quaternion headToReference,steady_clock::time_point stamp) {
+        sony::MotionSample raw;
+        raw.rotationVector=sony::quaternionToRotationVector(sony::conjugate(headToReference));
+        raw.receivedAt=stamp;return raw;
+    };
+    for(auto axis:{sony::Vec3{1,0,0},sony::Vec3{0,1,0},sony::Vec3{0,0,1}}) {
+        auto audioConfig=xm5::AudioPoseConfig();audioConfig.smoothing=1;
+        xm5::PoseTracker audio(audioConfig);
+        CHECK(audio.Push(androidSample(h0,t)));
+        Near(xm5::WorldToListener({0,2,0},audio.Snapshot(t)),{0,2,0});
+        auto delta=sony::rotationVectorToQuaternion({axis.x*1.5707963267948966,axis.y*1.5707963267948966,axis.z*1.5707963267948966});
+        auto moved=androidSample(sony::multiply(h0,delta),t+milliseconds(20));
+        CHECK(audio.Push(moved));
+        auto transformed=xm5::WorldToListener({0,1,0},audio.Snapshot(moved.receivedAt));
+        if(axis.x)Near(transformed,{0,0,-1});
+        if(axis.y)Near(transformed,{0,1,0});
+        if(axis.z)Near(transformed,{1,0,0});
+        auto angles=audio.Snapshot(moved.receivedAt).sample.euler;
+        if(axis.x)CHECK(std::fabs(angles.pitch-90)<1e-6);
+        if(axis.y)CHECK(std::fabs(angles.roll-90)<1e-6);
+        if(axis.z)CHECK(std::fabs(angles.yaw-90)<1e-6);
+        // Recenter while tilted, then rotate about another axis. This checks
+        // relative composition, not just a return-to-zero UI readout.
+        audio.Recenter();moved.receivedAt+=milliseconds(20);CHECK(audio.Push(moved));
+        Near(xm5::WorldToListener({0,1,0},audio.Snapshot(moved.receivedAt)),{0,1,0});
+        auto secondary=sony::rotationVectorToQuaternion({0,0,-0.4});
+        auto twice=androidSample(sony::multiply(sony::multiply(h0,delta),secondary),moved.receivedAt+milliseconds(20));
+        CHECK(audio.Push(twice));
+        Near(xm5::WorldToListener({0,1,0},audio.Snapshot(twice.receivedAt)),{-std::sin(0.4),std::cos(0.4),0});
+    }
+    auto audioConfig=xm5::AudioPoseConfig();audioConfig.smoothing=1;
+    xm5::PoseTracker invalid(audioConfig);
+    auto tooLarge=androidSample({},t);tooLarge.rotationVector={3.141592653589793,0.1,0};
+    CHECK(!invalid.Push(tooLarge));
     std::printf("Head pose integration: %d checks, %d failures\n",checks,failures);
     return failures?1:0;
 }
