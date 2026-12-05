@@ -58,6 +58,9 @@ speakers and head-tracked modes, with explicit endpoint routing and bypass.
 The settings app exposes Start/Stop/Recenter and mode controls. Tracking starts
 only on request. See [spatial audio setup and limitations](docs/SPATIAL-AUDIO.md)
 and [sensor details](docs/HEAD-TRACKING.md). Direct LDAC remains the default.
+Use spatial helper 0.5.4 or later for virtual-input volume/mute handling; earlier
+helpers ignored that master control on the source PC's VB-CABLE loopback. The
+current UI also offers bass preservation and reduced software tracking delay.
 This does not reproduce Sony 360 Reality Audio decoding or personalization.
 The source-PC user heard the fixed probe but rear sounded like front. In a later
 bounded head-turn test, the user confirmed the front sound stayed in the room.

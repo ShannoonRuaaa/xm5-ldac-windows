@@ -5,12 +5,14 @@
 #include <windows.h>
 #include <mmdeviceapi.h>
 #include <audioclient.h>
+#include <endpointvolume.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <ksmedia.h>
 #include <avrt.h>
 #include <mmsystem.h>
 #include <wrl/client.h>
 #include "renderer.h"
+#include "volume.h"
 #include "input.h"
 #include "sony_head_tracker/protocol.hpp"
 #include <algorithm>
@@ -74,6 +76,7 @@ int wmain(int argc,wchar_t **argv) {
     std::wstring captureId,renderId;
     double seconds=30;
     bool list=false,jsonList=false;
+    bool preserveBass=false;
     xm5::SpatialMode mode=xm5::SpatialMode::Fixed;
     try {
         for(int i=1;i<argc;++i) {
@@ -82,6 +85,7 @@ int wmain(int argc,wchar_t **argv) {
             if(argument==L"--capture-endpoint")captureId=next();
             else if(argument==L"--render-endpoint")renderId=next();
             else if(argument==L"--seconds"){auto value=next();size_t used=0;seconds=std::stod(value,&used);if(used!=value.size()||!std::isfinite(seconds)||seconds<0||seconds>86400)throw std::runtime_error("Invalid duration");}
+            else if(argument==L"--preserve-bass")preserveBass=true;
             else if(argument==L"--mode") {
                 auto value=next();
                 if(value==L"fixed")mode=xm5::SpatialMode::Fixed;
@@ -92,6 +96,7 @@ int wmain(int argc,wchar_t **argv) {
             else if(argument==L"--list-json"){list=true;jsonList=true;}
             else if(argument==L"--help") {
                 std::cout<<"xm5-spatial --list\nxm5-spatial --capture-endpoint ID --render-endpoint ID [--mode fixed|head|bypass] [--seconds N]\n"
+                             "Optional --preserve-bass keeps bass head-relative below 200 Hz.\n"
                              "Captures playback-endpoint loopback, never microphone. Explicit distinct endpoints required.\n"
                              "Controls: B bypass, F fixed, H head tracked, R recenter, Q quit. Default 30s, 0 until stopped.\n";return 0;
             }else throw std::runtime_error("Unknown option; use --help");
@@ -107,6 +112,16 @@ int wmain(int argc,wchar_t **argv) {
         ComPtr<IMMEndpoint> inputEndpoint,outputEndpoint;Check(inputDevice.As(&inputEndpoint),"input type");Check(outputDevice.As(&outputEndpoint),"output type");
         EDataFlow flow;Check(inputEndpoint->GetDataFlow(&flow),"input flow");if(flow!=eRender)throw std::runtime_error("Input must be a playback endpoint, not microphone/capture");
         Check(outputEndpoint->GetDataFlow(&flow),"output flow");if(flow!=eRender)throw std::runtime_error("Output must be a playback endpoint");
+        ComPtr<IAudioEndpointVolume> master;
+        Check(inputDevice->Activate(__uuidof(IAudioEndpointVolume),CLSCTX_ALL,nullptr,&master),"input master volume");
+        xm5::MasterVolume masterGain;
+        float masterDb=0,masterScalar=0;BOOL masterMuted=TRUE;bool masterReadOk=false;
+        auto readMaster=[&] {
+            masterReadOk=SUCCEEDED(master->GetMasterVolumeLevel(&masterDb)) &&
+                SUCCEEDED(master->GetMasterVolumeLevelScalar(&masterScalar)) && SUCCEEDED(master->GetMute(&masterMuted));
+            masterGain.Update(masterDb,masterScalar,masterMuted!=FALSE,masterReadOk);
+        };
+        readMaster();if(!masterReadOk)throw std::runtime_error("Cannot read input volume/mute; route refused");
         Audio input,output;Check(inputDevice->Activate(__uuidof(IAudioClient),CLSCTX_ALL,nullptr,&input.client),"input client");
         Check(outputDevice->Activate(__uuidof(IAudioClient),CLSCTX_ALL,nullptr,&output.client),"output client");
         Format format;Check(input.client->GetMixFormat(&format.value),"input mix format");
@@ -120,6 +135,7 @@ int wmain(int argc,wchar_t **argv) {
         if(f.wFormatTag==WAVE_FORMAT_EXTENSIBLE && f.cbSize>=22)mask=reinterpret_cast<WAVEFORMATEXTENSIBLE*>(format.value)->dwChannelMask;
         xm5::SpatialRenderer renderer;std::string error;
         xm5::SpatialConfig config;config.rate=f.nSamplesPerSec;config.channels=f.nChannels;config.channelMask=mask;
+        config.preserveBass=preserveBass;
         if(!renderer.Open(config,error))throw std::runtime_error(error);
         struct RouteInstance {HANDLE handle=nullptr;~RouteInstance(){if(handle)CloseHandle(handle);}} instance;
         instance.handle=CreateMutexW(nullptr,FALSE,L"Local\\Xm5LdacSpatialRoute");
@@ -151,9 +167,10 @@ int wmain(int argc,wchar_t **argv) {
         std::vector<float> block,processed;
         double phase=0;
         uint64_t captured=0,submitted=0,discarded=0,underruns=0,gaps=0;
-        using Clock=std::chrono::steady_clock;auto start=Clock::now(),report=start;
+        using Clock=std::chrono::steady_clock;auto start=Clock::now(),report=start,volumePoll=start;
         while(!stopped) {
             auto now=Clock::now();if(seconds>0&&std::chrono::duration<double>(now-start).count()>=seconds)break;
+            if(now-volumePoll>=std::chrono::milliseconds(20)){readMaster();volumePoll=now;}
             auto command=[&](char c){
                 switch(c|0x20){case 'q':stopped=true;break;case 'b':setMode(xm5::SpatialMode::Bypass);break;
                 case 'f':setMode(xm5::SpatialMode::Fixed);break;case 'h':setMode(xm5::SpatialMode::HeadTracked);break;case 'r':tracker.Recenter();break;}
@@ -187,26 +204,27 @@ int wmain(int argc,wchar_t **argv) {
                 while(fifo.size()>size_t(f.nSamplesPerSec)/5*2){fifo.pop_front();fifo.pop_front();++discarded;phase=0;}
                 Check(capture->GetNextPacketSize(&pending),"capture pending");
             }
-            if(!playing&&fifo.size()>=size_t(f.nSamplesPerSec)/25*2) {
+            if(!playing&&fifo.size()>=size_t(f.nSamplesPerSec)/50*2) {
                 Check(output.client->Start(),"start output");playing=true;
             }
             if(playing) {
                 UINT32 padding=0;Check(output.client->GetCurrentPadding(&padding),"output padding");
                 UINT32 available=capacity>padding?capacity-padding:0;
-                // Maintain 20 ms at the output, rather than filling 50 ms or
+                // Maintain 10 ms at the output, rather than filling 50 ms or
                 // imposing a per-pass cap that fails at a 15.6 ms timer tick.
-                UINT32 targetPadding=static_cast<UINT32>(f.nSamplesPerSec/50);
+                UINT32 targetPadding=static_cast<UINT32>(f.nSamplesPerSec/100);
                 available=padding<targetPadding?std::min(available,targetPadding-padding):0;
                 if(available) {
                     BYTE *data=nullptr;Check(render->GetBuffer(available,&data),"output buffer");
                     auto *values=reinterpret_cast<float*>(data);
                     double queued=double(fifo.size()/2);
-                    double target=double(f.nSamplesPerSec)/50;
+                    double target=double(f.nSamplesPerSec)/100;
                     double step=1+std::clamp((queued-target)/double(f.nSamplesPerSec)*0.01,-0.0005,0.0005);
                     bool starved=false;
                     for(UINT32 i=0;i<available;++i) {
                         if(fifo.size()<4){values[2*i]=values[2*i+1]=0;starved=true;continue;}
-                        for(size_t ear=0;ear<2;++ear)values[2*i+ear]=float(fifo[ear]*(1-phase)+fifo[2+ear]*phase);
+                        float gain=masterGain.Next(f.nSamplesPerSec);
+                        for(size_t ear=0;ear<2;++ear)values[2*i+ear]=gain*float(fifo[ear]*(1-phase)+fifo[2+ear]*phase);
                         phase+=step;
                         while(phase>=1&&fifo.size()>=2){fifo.pop_front();fifo.pop_front();phase-=1;}
                     }
@@ -222,7 +240,13 @@ int wmain(int argc,wchar_t **argv) {
                          <<",\"trackingAgeMs\":"<<currentPose.ageMs<<",\"yaw\":"<<currentPose.sample.euler.yaw
                          <<",\"pitch\":"<<currentPose.sample.euler.pitch<<",\"roll\":"<<currentPose.sample.euler.roll
                          <<",\"captured\":"<<captured<<",\"submitted\":"<<submitted<<",\"queued\":"<<fifo.size()/2
-                         <<",\"discarded\":"<<discarded<<",\"underruns\":"<<underruns<<",\"captureGaps\":"<<gaps<<"}\n";
+                         <<",\"discarded\":"<<discarded<<",\"underruns\":"<<underruns<<",\"captureGaps\":"<<gaps
+                         <<",\"masterDb\":"<<(std::isfinite(masterDb)?masterDb:0)
+                         <<",\"masterScalar\":"<<(std::isfinite(masterScalar)?masterScalar:0)
+                         <<",\"masterMuted\":"<<(masterMuted?"true":"false")
+                         <<",\"masterReadOk\":"<<(masterReadOk?"true":"false")
+                         <<",\"masterGain\":"<<masterGain.Target()
+                         <<",\"preserveBass\":"<<(preserveBass?"true":"false")<<"}\n";
                 std::cout.flush();report=now;
             }
             Sleep(2);

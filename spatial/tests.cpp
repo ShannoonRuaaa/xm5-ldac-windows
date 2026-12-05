@@ -1,4 +1,5 @@
 #include "renderer.h"
+#include "volume.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -33,11 +34,42 @@ static Signal Render(unsigned channel,xm5::SpatialConfig config,xm5::SpatialMode
     CHECK(renderer.Stats().inputFrames==48000);
     return result;
 }
+static double BassEnergy(unsigned rate,float hz,int correlation,bool preserve,xm5::SpatialMode mode) {
+    xm5::SpatialConfig config;config.rate=rate;config.preserveBass=preserve;
+    xm5::SpatialRenderer renderer;std::string error;
+    if(!renderer.Open(config,error))throw std::runtime_error(error);
+    std::vector<float> input(960),output;double sum=0;
+    for(unsigned block=0;block<rate/480;++block) {
+        for(unsigned i=0;i<480;++i) {
+            float v=0.1f*float(std::sin(6.283185307179586*hz*(block*480+i)/rate));
+            input[i*2]=v;input[i*2+1]=v*correlation;
+        }
+        CHECK(renderer.Process(input.data(),480,mode,{},output,error));
+        for(float value:output)CHECK(std::isfinite(value)&&std::fabs(value)<=0.95f);
+        if(block>rate/960)for(float value:output)sum+=value*value;
+    }
+    CHECK(renderer.Stats().callbackStarvation==0);
+    return sum;
+}
 int main() {
     try {
-        auto impulse=[](size_t block) {
+        xm5::MasterVolume volume;
+        volume.Update(-6.0206f,0.5f,false,true);
+        CHECK(std::fabs(volume.Target()-0.5f)<1e-5);
+        float previous=0;
+        for(unsigned i=0;i<480;++i){float gain=volume.Next(48000);CHECK(gain>=previous&&gain<=0.5f);previous=gain;}
+        CHECK(std::fabs(previous-0.5f)<1e-5);
+        volume.Update(0,1,true,true);CHECK(volume.Next(48000)==0);
+        volume.Update(0,0,false,true);CHECK(volume.Next(48000)==0);
+        volume.Update(20,1,false,true);CHECK(volume.Target()==1);
+        volume.Update(0,1,false,false);CHECK(volume.Next(48000)==0);
+        volume.Update(std::numeric_limits<float>::quiet_NaN(),1,false,true);CHECK(volume.Target()==0);
+        volume.Update(0,std::numeric_limits<float>::infinity(),false,true);CHECK(volume.Target()==0);
+        volume.Update(-12.0412f,0.7f,false,true);CHECK(std::fabs(volume.Target()-0.25f)<1e-5);
+        auto impulse=[](size_t block,bool preserve=false) {
             xm5::SpatialRenderer renderer;std::string error;
-            if(!renderer.Open({},error))throw std::runtime_error(error);
+            xm5::SpatialConfig config;config.preserveBass=preserve;
+            if(!renderer.Open(config,error))throw std::runtime_error(error);
             std::vector<float> result;
             for(size_t pos=0;pos<9600;) {
                 size_t count=std::min(block,size_t(9600)-pos);
@@ -58,6 +90,17 @@ int main() {
         for(size_t i=0;i<small.size();++i)maxError=std::max(maxError,std::fabs(double(small[i]-maximum[i])));
         std::printf("HRTF block-size impulse error %.9g\n",maxError);
         CHECK(maxError<1e-6);
+        auto musicSmall=impulse(1,true),musicLarge=impulse(4096,true);
+        double musicError=0;
+        for(size_t i=0;i<musicSmall.size();++i)musicError=std::max(musicError,std::fabs(double(musicSmall[i]-musicLarge[i])));
+        CHECK(musicError<1e-6);
+        for(unsigned rate:{32000u,48000u,96000u})for(float hz:{40.0f,80.0f})for(int correlation:{0,1,-1}) {
+            double dry=BassEnergy(rate,hz,correlation,false,xm5::SpatialMode::Bypass);
+            double music=BassEnergy(rate,hz,correlation,true,xm5::SpatialMode::Fixed);
+            double db=10*std::log10(music/dry);
+            std::printf("Bass preserved: %u Hz rate, %.0f Hz tone, correlation %+d, %.3f dB vs bypass\n",rate,hz,correlation,db);
+            CHECK(std::isfinite(db)&&std::fabs(db)<1.5);
+        }
         xm5::SpatialConfig stereo;
         auto left=Render(0,stereo,xm5::SpatialMode::Fixed);
         auto right=Render(1,stereo,xm5::SpatialMode::Fixed);

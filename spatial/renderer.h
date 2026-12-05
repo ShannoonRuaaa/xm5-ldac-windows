@@ -13,6 +13,7 @@ struct SpatialConfig {
     unsigned channels=2;
     uint32_t channelMask=3; // WAVEFORMATEXTENSIBLE speaker mask, ascending bits
     float gain=0.125f;     // -18.06 dB headroom by default
+    bool preserveBass=false; // Music option: direct bass, HRTF above 200 Hz.
 };
 struct SpatialStats {
     uint64_t inputFrames=0, invalidSamples=0, limitedSamples=0;

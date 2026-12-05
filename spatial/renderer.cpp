@@ -15,6 +15,26 @@
 
 namespace xm5 {
 namespace {
+struct Biquad {
+    double b0=1,b1=0,b2=0,a1=0,a2=0,z1=0,z2=0;
+    void Configure(unsigned rate,bool high) {
+        double k=std::tan(3.14159265358979323846*200/rate),n=1/(1+std::sqrt(2.0)*k+k*k);
+        b0=(high?1:k*k)*n;b1=(high?-2:2)*b0;b2=b0;
+        a1=2*(k*k-1)*n;a2=(1-std::sqrt(2.0)*k+k*k)*n;
+    }
+    float Process(float x) {
+        double y=b0*x+z1;z1=b1*x-a1*y+z2;z2=b2*x-a2*y;return static_cast<float>(y);
+    }
+};
+static void Downmix(uint32_t bit,float value,float &left,float &right) {
+    switch(bit) {
+    case 1:left+=value;break;case 2:right+=value;break;
+    case 4:left+=value*0.7071f;right+=value*0.7071f;break;
+    case 8:left+=value*0.25f;right+=value*0.25f;break;
+    case 16:case 512:left+=value*0.5f;break;
+    case 32:case 1024:right+=value*0.5f;break;
+    }
+}
 struct Api {
     HMODULE module=nullptr;
 #define FN(f) decltype(&f) f=nullptr
@@ -58,6 +78,8 @@ struct Api {
 };
 struct Channel {
     sony::Vec3 world{};
+    uint32_t speakerBit=0;
+    std::array<Biquad,2> low,high;
     bool lfe=false;
     std::deque<float> samples;
     size_t requested=0,starved=0;
@@ -99,6 +121,7 @@ struct SpatialRenderer::Impl {
     sony::Quaternion rotation{};
     float wet=1;
     float lfeState=0;
+    std::deque<std::array<float,2>> bassSamples;
     bool opened=false;
     ~Impl() {
         if(context) {
@@ -124,10 +147,16 @@ bool SpatialRenderer::Open(const SpatialConfig &config,std::string &error) {
            !std::isfinite(config.gain) || config.gain<0 || config.gain>0.25f)
             throw std::runtime_error("Invalid spatial format/gain (32-96 kHz, 1-8 channels, gain <=0.25)");
         for(unsigned bit=0;bit<32;++bit)if(config.channelMask&(uint32_t(1)<<bit)) {
-            Channel c;c.world=Speaker(uint32_t(1)<<bit);c.lfe=(bit==3);s.channels.push_back(std::move(c));
+            Channel c;c.speakerBit=uint32_t(1)<<bit;c.world=Speaker(c.speakerBit);c.lfe=(bit==3);
+            for(auto &filter:c.low)filter.Configure(config.rate,false);
+            for(auto &filter:c.high)filter.Configure(config.rate,true);
+            s.channels.push_back(std::move(c));
         }
         if(s.channels.size()!=config.channels)throw std::runtime_error("Channel count does not match speaker mask");
         s.config=config;s.api.Open();s.device=s.api.loopback(nullptr);
+        // Fixed callback pre-roll plus nominal 1.5 ms HRTF alignment. Bass is
+        // intentionally head-relative; only the high band rotates with pose.
+        if(config.preserveBass)s.bassSamples.resize(128+(config.rate*3+1000)/2000);
         if(!s.device)throw std::runtime_error("Cannot open OpenAL loopback device");
         if(!s.api.alcIsExtensionPresent(s.device,"ALC_SOFT_HRTF"))throw std::runtime_error("HRTF extension unavailable");
         std::vector<ALCint> attributes{ALC_FORMAT_CHANNELS_SOFT,ALC_STEREO_SOFT,
@@ -182,9 +211,12 @@ bool SpatialRenderer::Process(const float *input,size_t frames,SpatialMode mode,
         s.stats.trackingFresh=mode==SpatialMode::HeadTracked && pose.fresh &&
             std::isfinite(norm) && norm>1e-8;
         if(s.stats.trackingFresh)desired=pose.sample.orientation;
-        // Pose/mode changes and stale fallback slew over ~50 ms, avoiding a jump.
-        s.rotation=sony::slerp(s.rotation,desired,1-std::exp(-duration/0.05));
+        // Fresh movement uses 10 ms slew; mode/stale fallback remains gentler.
+        // The tracker does not add a second report-rate-dependent low-pass.
+        const double slew=s.stats.trackingFresh?0.01:0.05;
+        s.rotation=sony::slerp(s.rotation,desired,1-std::exp(-duration/slew));
         Pose spatialPose;spatialPose.fresh=true;spatialPose.sample.orientation=s.rotation;
+        std::vector<std::array<float,2>> bass(s.config.preserveBass?frames:0);
         for(unsigned channel=0;channel<s.config.channels;++channel) {
             auto &c=s.channels[channel];
             if(c.samples.size()>s.config.rate/5)throw std::runtime_error("Spatial renderer input queue exceeded 200 ms");
@@ -195,6 +227,13 @@ bool SpatialRenderer::Process(const float *input,size_t frames,SpatialMode mode,
                 if(c.lfe) {
                     const float alpha=1-std::exp(-2*3.14159265f*120/s.config.rate);
                     s.lfeState+=alpha*(value-s.lfeState);value=s.lfeState*0.5f;
+                }
+                if(s.config.preserveBass) {
+                    float low=c.lfe?s.lfeState:value,high=value;
+                    for(auto &filter:c.low)low=filter.Process(low);
+                    for(auto &filter:c.high)high=filter.Process(high);
+                    Downmix(c.speakerBit,low,bass[frame][0],bass[frame][1]);
+                    value=high;
                 }
                 c.samples.push_back(value);
             }
@@ -208,23 +247,21 @@ bool SpatialRenderer::Process(const float *input,size_t frames,SpatialMode mode,
         if(s.api.alcGetError(s.device)!=ALC_NO_ERROR)throw std::runtime_error("Loopback rendering failed");
         float target=mode==SpatialMode::Bypass?0.0f:1.0f;
         for(size_t frame=0;frame<frames;++frame) {
+            std::array<float,2> directBass{};
+            if(s.config.preserveBass) {
+                s.bassSamples.push_back(bass[frame]);directBass=s.bassSamples.front();s.bassSamples.pop_front();
+            }
             s.wet+=std::clamp(target-s.wet,-1.0f/(s.config.rate*0.03f),1.0f/(s.config.rate*0.03f));
             float left=0,right=0;
             unsigned index=0;
             for(unsigned bit=0;bit<32;++bit)if(s.config.channelMask&(uint32_t(1)<<bit)) {
                 float value=input[frame*s.config.channels+index++];
                 value=std::isfinite(value)?std::clamp(value,-1.0f,1.0f):0;
-                switch(uint32_t(1)<<bit){
-                case 1:left+=value;break;case 2:right+=value;break;
-                case 4:left+=value*0.7071f;right+=value*0.7071f;break;
-                case 8:left+=value*0.25f;right+=value*0.25f;break;
-                case 16:case 512:left+=value*0.5f;break;
-                case 32:case 1024:right+=value*0.5f;break;
-                }
+                Downmix(uint32_t(1)<<bit,value,left,right);
             }
             const float dry[2]{left*s.config.gain,right*s.config.gain};
             for(unsigned ear=0;ear<2;++ear) {
-                float value=stereo[2*frame+ear]*s.wet+dry[ear]*(1-s.wet);
+                float value=(stereo[2*frame+ear]+directBass[ear]*s.config.gain)*s.wet+dry[ear]*(1-s.wet);
                 if(!std::isfinite(value)){value=0;++s.stats.invalidSamples;}
                 if(std::fabs(value)>0.95f)++s.stats.limitedSamples;
                 stereo[2*frame+ear]=std::clamp(value,-0.95f,0.95f);

@@ -149,3 +149,9 @@ hardware-free simulation/control and actual OpenAL HRTF tests. Pose tests cover 
 fresh/stale boundaries, invalid/reordered reports, recenter, device reset, long
 gaps and prediction limits. The WPF settings application builds successfully.
 These software checks do not substitute for a live movement/listening test.
+
+For audio, `AudioPoseConfig` uses no upstream report-dependent smoothing: the
+renderer supplies a 10 ms fresh-pose slew and 50 ms fallback slew instead. This
+avoids stacked lag at low sensor report rates. The listener reported noticeably
+less delayed center movement after this and smaller audio queue targets, but
+Bluetooth delay remains and motion latency has not been measured end to end.

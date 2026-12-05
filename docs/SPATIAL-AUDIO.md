@@ -59,6 +59,23 @@ for the UI. A single route instance is allowed. Only explicit device IDs are
 used; endpoint IDs can change after re-pairing or driver installation, so refresh
 the list rather than copying another PC's IDs.
 
+The UI enables **Preserve music bass** by default. Stop the route to change this
+checkbox. CLI users opt in with `--preserve-bass`. A fourth-order 200 Hz crossover
+keeps the low band in the original stereo/downmix positions; only the high band
+uses HRTF/head rotation. Bass is intentionally head-relative, with fixed callback
+pre-roll plus nominal 1.5 ms alignment. This is a music tradeoff, not a fully
+world-anchored low-frequency scene or personalized equalization.
+
+The route honors the selected virtual input's master volume and mute, including
+Windows volume keys, by reading its endpoint dB level every 20 ms and applying
+gain after the FIFO. Mute, zero volume and failed reads produce silence; other
+gain changes ramp over 10 ms. No endpoint volume or mute is changed by the route.
+This corrects the source PC's pre-volume VB-CABLE loopback, where virtual master
+mute/volume was absent from captured samples. Other drivers' loopback taps may
+already include master attenuation and need separate validation. The destination
+headphone volume still applies independently; do not turn it up to compensate
+for a muted virtual input. UI diagnostics report the input volume/mute state.
+
 Status JSON reports mode, tracking freshness/report count/age/angles, queue depth,
 capture gaps, discarded frames and output underruns. It contains no captured
 audio. Stream/device errors stop the route rather than silently choosing an
@@ -75,11 +92,12 @@ Default gain is 0.125 (−18.06 dB) to allow channel summation headroom. OpenAL'
 available output limiter is enabled, non-finite samples are discarded and final
 output is clamped to ±0.95. This prevents unbounded digital output; it is not a
 hearing-safety calibration. Start at low headphone volume. Mode bypass fades over
-~30 ms, and pose/fixed/fallback directions smooth over ~50 ms to avoid jumps.
+~30 ms. Fresh head pose slews over 10 ms; mode/stale fallback uses 50 ms. The
+tracker avoids a second report-rate-dependent smoothing stage.
 
 OpenAL callback lookahead is covered by a fixed 128-frame input pre-roll (~2.67 ms
 at 48 kHz). Tests compare identical impulses with 1/128/480/1024/4096-frame caller
-blocks. The Windows route targets ~20 ms of input queue plus ~20 ms output padding,
+blocks. The Windows route targets ~10 ms of input queue plus ~10 ms output padding,
 with a bounded queue and small clock correction; capture/driver/Bluetooth delays
 add to these figures. The source XM5 link reported ~200 ms sink delay. No claim
 of imperceptible head-motion latency or full prediction compensation is made.
@@ -98,6 +116,12 @@ downmix, which retains the same safety gain. This isolates a tonal tradeoff in
 the spatial path on that setup; it does not establish transparent music playback.
 No corrective EQ is applied. Bypass retains stereo music without HRTF processing;
 switch back to fixed/head mode when deliberately comparing the spatial effect.
+The later bass-preserving option retains tested 40–80 Hz energy within 0.25 dB
+of bypass across 32/48/96 kHz one-sided, mono and opposite-phase inputs. The
+listener confirmed bass close to bypass and noticeably less head-tracking lag
+after this and the smoothing/queue changes. These are bounded song-based results;
+full tonal transparency, individualized treble and measured motion latency remain
+unverified. The original full-band HRTF path is available with bass preservation off.
 
 ## Sensor recovery (separate, manual tool)
 

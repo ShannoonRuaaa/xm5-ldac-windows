@@ -13,6 +13,7 @@ public sealed class SpatialWindow : Window
     private readonly ComboBox _input = new() { MinWidth = 390, Margin = new Thickness(0, 5, 0, 12) };
     private readonly ComboBox _output = new() { MinWidth = 390, Margin = new Thickness(0, 5, 0, 12) };
     private readonly ComboBox _mode = new() { ItemsSource = new[] { "Fixed virtual speakers", "Head tracked", "Bypass / downmix" }, SelectedIndex = 0, Margin = new Thickness(0, 5, 0, 12) };
+    private readonly CheckBox _bass = new() { Content = "Preserve music bass (below 200 Hz stays with your head)", IsChecked = true, Margin = new Thickness(0, 0, 0, 12) };
     private readonly TextBlock _state = new() { Text = "Spatial route is stopped. Direct playback is unchanged.", TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _details = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 12) };
     private readonly Button _start = new() { Content = "Start route", Padding = new Thickness(12, 6, 12, 6) };
@@ -31,6 +32,7 @@ public sealed class SpatialWindow : Window
         panel.Children.Add(new TextBlock { Text = "Capture playback endpoint (loopback, not microphone)" }); panel.Children.Add(_input);
         panel.Children.Add(new TextBlock { Text = "Headphone destination" }); panel.Children.Add(_output);
         panel.Children.Add(new TextBlock { Text = "Listening mode" }); panel.Children.Add(_mode);
+        panel.Children.Add(_bass);
         _mode.SelectionChanged += (_, _) => Send(_mode.SelectedIndex == 0 ? "f" : _mode.SelectedIndex == 1 ? "h" : "b");
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
         _start.Click += async (_, _) => await StartAsync();
@@ -80,8 +82,9 @@ public sealed class SpatialWindow : Window
         { _state.Text = "Select two distinct playback endpoints to prevent feedback."; return; }
         var info = new ProcessStartInfo(Helper) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (string argument in new[] { "--capture-endpoint", input.Id, "--render-endpoint", output.Id, "--mode", _mode.SelectedIndex == 1 ? "head" : _mode.SelectedIndex == 2 ? "bypass" : "fixed", "--seconds", "0" }) info.ArgumentList.Add(argument);
+        if (_bass.IsChecked == true) info.ArgumentList.Add("--preserve-bass");
         var process = new Process { StartInfo = info }; _process = process;
-        _start.IsEnabled = _refresh.IsEnabled = _input.IsEnabled = _output.IsEnabled = false;
+        _start.IsEnabled = _refresh.IsEnabled = _input.IsEnabled = _output.IsEnabled = _bass.IsEnabled = false;
         _state.Text = "Starting binaural route…";
         try
         {
@@ -95,7 +98,7 @@ public sealed class SpatialWindow : Window
         {
             if (ReferenceEquals(_process, process)) _process = null;
             process.Dispose();
-            if (!_closing) _start.IsEnabled = _refresh.IsEnabled = _input.IsEnabled = _output.IsEnabled = true;
+            if (!_closing) _start.IsEnabled = _refresh.IsEnabled = _input.IsEnabled = _output.IsEnabled = _bass.IsEnabled = true;
         }
     }
     private async Task ReadAsync(Process process, bool error)
@@ -113,6 +116,10 @@ public sealed class SpatialWindow : Window
                 _state.Text = mode == "head" ? fresh ? "Head-tracked binaural route is active." : "Head mode requested; tracking unavailable/stale — using fixed orientation."
                     : mode == "fixed" ? "Fixed binaural route is active." : "Spatial processing bypassed; stereo/downmix retains safety headroom.";
                 _details.Text = $"Queued {root.GetProperty("queued").GetUInt64()} frames · Discarded {root.GetProperty("discarded").GetUInt64()} · Underruns {root.GetProperty("underruns").GetUInt64()} · Capture gaps {root.GetProperty("captureGaps").GetUInt64()}";
+                if (root.TryGetProperty("masterMuted", out var muted) && root.TryGetProperty("masterDb", out var db))
+                    _details.Text += muted.GetBoolean() ? "\nWindows input volume: muted" : $"\nWindows input volume: {db.GetSingle():0.0} dB";
+                if (root.TryGetProperty("masterReadOk", out var valid) && !valid.GetBoolean())
+                    _details.Text += "\nCannot read Windows volume — output silenced.";
             }
             catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { _details.Text = "Invalid route telemetry ignored."; }
         }

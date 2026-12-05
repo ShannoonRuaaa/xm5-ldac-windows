@@ -268,6 +268,20 @@ latency can make tracking feel delayed. Head pose may become stale when playback
 stops; fallback and recentering can shift the apparent scene. This is not a
 Sony-certified renderer, personalized HRTF or 360 Reality Audio decoder.
 
+Spatial helpers from 0.5.0–0.5.3 did not apply virtual-input master volume/mute
+to the relayed audio on the source PC's pre-volume VB-CABLE loopback. Do not rely
+on those versions' virtual master mute; stop the route or select the headphones
+directly. Version 0.5.4 applies input master gain/mute after its queue and silences
+output on read failures. Normal output/Bluetooth buffering still delays audible
+changes. Destination volume remains independent. Do not compensate for mute by
+raising headphone volume. A different virtual driver's post-volume loopback may
+cause additional attenuation and needs its own check.
+
+The optional music crossover keeps bass head-relative below 200 Hz. Its nominal
+delay alignment is not an individual HRTF calibration; it can change crossover
+phase/placement. Improved bass/lag in one listener's songs does not establish
+transparent reproduction or eliminate Bluetooth motion delay.
+
 OpenAL Soft is an independently replaceable local DLL. Do not load untrusted DLL
 replacements or copy it into Windows system directories. Release archives retain
 its license notices and corresponding source. Restore scripts verify pinned

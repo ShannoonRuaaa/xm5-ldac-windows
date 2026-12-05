@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.4 — development package
+
+* Honor virtual-input master volume/mute after the output queue. Fail closed on
+  unreadable volume state; mute/zero takes effect without fading queued input.
+  The listener confirmed Windows controls and XM5 gestures both work again.
+* Add optional music bass preservation: a 200 Hz fourth-order crossover sends
+  low frequencies through a delayed stereo/downmix path and higher frequencies
+  through HRTF. Enabled in the UI; CLI opt-in is --preserve-bass. Tests at
+  32/48/96 kHz retain 40–80 Hz energy within 0.25 dB of bypass for the tested
+  one-sided, mono and opposite-phase signals. Listener confirmed bass close to bypass.
+* Remove stacked report-dependent pose smoothing; use 10 ms fresh-pose slew,
+  50 ms fallback slew and ~10 ms input/output queue targets. Listener confirmed
+  noticeably less delayed center movement; Bluetooth delay still remains.
+
 ## 0.5.3 — development package
 
 * Translate the main settings controls, tooltips, status messages, About and FAQ

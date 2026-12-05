@@ -1,7 +1,7 @@
 param(
     [switch]$TestSign,
     [switch]$SkipBuild,
-    [string]$Version = '0.5.3',
+    [string]$Version = '0.5.4',
     [string]$DriverDirectory,
     [string]$UtilityPath
 )
@@ -86,6 +86,8 @@ $commit = (& git -C $root rev-parse HEAD) -join ''
     packageVersion=$Version; architecture='x64'; minimumWindowsBuild=22621
     sourceCommit=$commit; serviceSha256=(Get-FileHash "$out\ldacsvc.exe").Hash
     spatialRenderer='OpenAL Soft 1.25.2 HRTF, optional fixed/head/bypass'
+    spatialControls='Input master volume/mute applied after FIFO; fail closed on read errors; optional 200 Hz bass-preserving crossover'
+    sourceMachineMusicFeedback='Listener confirmed Windows/XM5 volume controls, bass close to bypass and noticeably less delayed head response. No measured motion latency or full tonal-transparency qualification.'
     openalSha256=(Get-FileHash "$out\soft_oal.dll").Hash
     sourceMachineHeadAnchoringConfirmed=$true
     headAnchoringValidationScope='One prepared source-PC listener confirmed a quiet front source stayed in the room during left/right head turns; not calibrated axes, drift, latency or another-PC validation.'

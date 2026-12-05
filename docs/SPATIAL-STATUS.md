@@ -57,3 +57,23 @@ with spatial filtering, and confirmed both returned in matched-gain bypass. The
 session was therefore left in bypass. Tonal transparency in spatial mode is not
 established; the bounded room-anchoring result above does not imply music fidelity.
 The main app was translated to English, visually checked and republished.
+
+## Music, volume and response follow-up (0.5.4)
+
+The source PC's virtual input was muted at 0% while the XM5 output remained
+unmuted; the earlier route ignored pre-volume loopback master state. Applying
+endpoint dB gain/mute after the FIFO fixed this: the listener confirmed both
+Windows volume controls and XM5 gestures work again. Read failures fail closed.
+
+Offline measurements found the original HRTF attenuated centered 40–80 Hz signals
+by about 7–9 dB versus bypass. The optional bass-preserving crossover retains the
+tested 40–80 Hz signals within 0.25 dB across 32/48/96 kHz, including opposite-phase
+stereo. Tests also check variable-block timing and bounded output. The listener
+confirmed "Bass is close to bypass now" with the new option enabled.
+
+The previous report-dependent pose filter was stacked with renderer smoothing.
+Removing it, using 10 ms fresh-pose slew and lowering queue targets to 10+10 ms
+improved the listener's center response: "Noticeably less delayed." There is no
+instrumented motion-latency result or claim that Bluetooth delay was eliminated.
+Latest live UI showed fresh head tracking, bass preservation enabled and zero
+discarded frames/underruns. The improved head mode remains active by request.

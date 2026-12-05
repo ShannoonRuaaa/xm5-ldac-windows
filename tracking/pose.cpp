@@ -11,6 +11,9 @@ sony::FilterConfig AudioPoseConfig() {
     // The upstream defaults remap axes for OpenTrack's display convention.
     // Audio keeps Android's right-handed X-right/Y-forward/Z-up basis.
     config.axes={{0,1,2},{1,1,1}};
+    // Do not stack a report-rate-dependent low-pass on the audio renderer's
+    // time-based pose slew. At 25 Hz the upstream alpha 0.18 visibly trails.
+    config.smoothing=1;
     // Do not integrate uncalibrated body-frame gyro bias into world orientation.
     // Stationary calibration must be measured, not inferred from a moving user.
     config.driftCorrectionPerSecond=0;

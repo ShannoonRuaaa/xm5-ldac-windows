@@ -13,6 +13,14 @@ static void Near(sony::Vec3 actual, sony::Vec3 expected) {
 int main() {
     using namespace std::chrono;
     const auto t=steady_clock::time_point{}+seconds(10);
+    // Default audio tracking must not trail a slow movement by several reports.
+    // Zero gyro speed deliberately exercises the upstream filter's slow path.
+    xm5::PoseTracker responsive;
+    sony::MotionSample step;step.receivedAt=t;step.angularVelocity=sony::Vec3{};
+    CHECK(responsive.Push(step));
+    step.rotationVector={0,0,-0.1};step.receivedAt+=milliseconds(40);
+    CHECK(responsive.Push(step));
+    Near(xm5::WorldToListener({0,1,0},responsive.Snapshot(step.receivedAt)),{std::sin(0.1),std::cos(0.1),0});
     sony::FilterConfig config;
     config.axes={{0,1,2},{1,1,1}}; config.smoothing=1; config.driftCorrectionPerSecond=0;
     xm5::PoseTracker tracker(config,xm5::PoseInput::HeadToReference);
