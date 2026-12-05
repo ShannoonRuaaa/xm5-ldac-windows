@@ -51,6 +51,15 @@ Upstream JBL test reports are separate evidence, not Sony qualification.
 See [validation](docs/VALIDATION.md), [changelog](CHANGELOG.md),
 [safety/recovery](SAFETY.md), and [security reporting](SECURITY.md).
 
+## Optional head tracking (development)
+
+Selected MIT components from Sony Head Tracker now supply an optional sensor
+reader, settings-app monitor and scene-pose adapter. Tracking starts only on
+request. See [head-tracking setup and hardware limitations](docs/HEAD-TRACKING.md).
+This does not yet render binaural audio or reproduce Sony 360 Reality Audio.
+The source PC's Windows sensor node currently fails to start; live tracking is
+unverified. Version 0.3.1 release does not contain these newer development tools.
+
 ## Build and contribute
 
 See [build/package instructions](xm5/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -228,3 +228,25 @@ The Apache-2.0 license contains warranty and liability terms. Those terms do not
 replace the technical warnings here. There is no promise of support, recovery,
 fitness for a purpose, or absence of defects. Report reproducible problems with
 minimal redacted details, and keep a known-working driver available.
+
+## 12. Optional head tracking
+
+Development builds may include a separate user-mode tracker and monitor. It is
+off by default, and opening the settings app does not start it. Explicit sensor
+connection requests reporting/power/interval features and can increase radio
+traffic and battery use. It does not prove improved Wi-Fi or audio quality.
+Stop tracking if it disrupts audio or causes discomfort; no spatial effect is
+currently enabled by this module.
+
+The integration does not include upstream automatic driver repair, firmware
+changes or silent audio-wake playback. A sensor Code 10 means Windows failed to
+start that device, not that physical damage has been diagnosed. Do not force a
+driver rebind or clear security settings based on that error alone.
+
+Optional telemetry stays on stdout or explicit loopback UDP, but localhost is
+not an authentication boundary. Another local application can observe/spoof
+datagrams. Raw hardware addresses are omitted from normal telemetry; backend
+Windows debug output can contain identifiers. Review diagnostics before sharing.
+Stale pose falls back to center and may jump; future renderers need a perceptual
+transition policy. Short capped prediction is not full Bluetooth-latency
+compensation. See HEAD-TRACKING.md in the package or docs/HEAD-TRACKING.md in source.

@@ -26,7 +26,12 @@
                         <TextBlock Text="Обновить список" FontSize="16" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource NavLink}" Click="OnAbout">
+                  <Button Style="{StaticResource NavLink}" Click="OnHeadTracking">
+                      <StackPanel Orientation="Horizontal">
+                          <TextBlock Text="Head tracking" FontSize="16" />
+                      </StackPanel>
+                  </Button>
+                  <Button Style="{StaticResource NavLink}" Click="OnAbout">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE946;" FontSize="16" Margin="0,0,14,0" VerticalAlignment="Center" />
                         <TextBlock Text="О приложении" FontSize="16" />

@@ -108,6 +108,38 @@ target_link_libraries(xm5_tests PRIVATE ldacsvc_core)
 target_compile_definitions(xm5_tests PRIVATE XM5_PROFILE="${CMAKE_CURRENT_SOURCE_DIR}/xm5/settings.json")
 add_test(NAME xm5_tests COMMAND xm5_tests)
 
+# User-mode head tracking is isolated from the kernel/service and PCM path.
+option(XM5_BUILD_HEAD_TRACKER "Build optional Sony head tracking tools" ON)
+if(XM5_BUILD_HEAD_TRACKER)
+    set(SHT ${CMAKE_CURRENT_SOURCE_DIR}/third_party/sony_head_tracker)
+    add_library(sony_tracking_core STATIC ${SHT}/src/math.cpp ${SHT}/src/orientation.cpp
+        ${SHT}/src/protocol.cpp ${SHT}/src/hid_descriptor.cpp)
+    target_include_directories(sony_tracking_core PUBLIC ${SHT}/include)
+    target_compile_features(sony_tracking_core PUBLIC cxx_std_20)
+    add_library(xm5_pose STATIC tracking/pose.cpp)
+    target_include_directories(xm5_pose PUBLIC tracking)
+    target_link_libraries(xm5_pose PUBLIC sony_tracking_core)
+    add_executable(xm5-headtrack tracking/main.cpp ${SHT}/src/hid_backend.cpp
+        ${SHT}/src/sensor_api_backend.cpp ${SHT}/src/logger.cpp ${SHT}/src/bluetooth_names.cpp)
+    target_link_libraries(xm5-headtrack PRIVATE xm5_pose)
+    if(MSVC)
+        target_compile_options(xm5-headtrack PRIVATE /W4 /utf-8 /permissive-)
+        target_compile_options(xm5_pose PRIVATE /W4 /WX)
+    endif()
+    add_executable(sony_tracking_tests ${SHT}/tests/test_main.cpp ${SHT}/tests/math_tests.cpp
+        ${SHT}/tests/orientation_tests.cpp ${SHT}/tests/protocol_tests.cpp ${SHT}/tests/descriptor_tests.cpp)
+    target_link_libraries(sony_tracking_tests PRIVATE sony_tracking_core)
+    add_test(NAME sony_tracking_tests COMMAND sony_tracking_tests)
+    add_executable(xm5_pose_tests tracking/tests.cpp)
+    target_link_libraries(xm5_pose_tests PRIVATE xm5_pose)
+    add_test(NAME xm5_pose_tests COMMAND xm5_pose_tests)
+    # Simulation uses no Bluetooth, audio APIs, services or security changes.
+    add_test(NAME xm5_tracking_simulation COMMAND xm5-headtrack --simulate --seconds 0.2)
+    add_test(NAME xm5_tracking_controls COMMAND powershell.exe -NoProfile -ExecutionPolicy Bypass
+        -File ${CMAKE_CURRENT_SOURCE_DIR}/tracking/smoke.ps1 -Executable $<TARGET_FILE:xm5-headtrack>)
+    set_tests_properties(xm5_tracking_controls PROPERTIES TIMEOUT 20)
+endif()
+
 # Manual hardware probe, deliberately excluded from unattended CTest runs.
 add_executable(xm5_idle_probe xm5/idle_probe.cpp)
 target_compile_features(xm5_idle_probe PRIVATE cxx_std_17)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — unreleased
+
+* Add selected MIT Sony Head Tracker readers, quaternion math and filtering with
+  pinned source attribution and upstream tests.
+* Add an optional user-mode monitor, start/stop/recenter control, loopback pose
+  output, invalid/stale-pose handling and world-to-listener source transforms.
+* Keep audio processing and the LDAC driver/service unchanged. This is not an
+  HRTF renderer; live tracking is blocked on the source PC's Windows sensor node.
+
 ## 0.3.1 — 2026-12-04
 
 * Adapt upstream driver binding to Sony WH-1000XM5 A2DP/AVRCP hardware IDs.

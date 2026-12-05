@@ -1,7 +1,7 @@
 param(
     [switch]$TestSign,
     [switch]$SkipBuild,
-    [string]$Version = '0.3.1',
+    [string]$Version = '0.4.0',
     [string]$DriverDirectory,
     [string]$UtilityPath
 )
@@ -49,11 +49,13 @@ if ($TestSign) {
     Copy-Item -LiteralPath (Join-Path $DriverDirectory 'LdacA2dpTest.cer') -Destination "$out\driver"
 }
 Copy-Item "$root\build\ldacsvc.exe" $out
+if (Test-Path "$root\build\xm5-headtrack.exe") { Copy-Item "$root\build\xm5-headtrack.exe" $out }
 Copy-Item -LiteralPath $UtilityPath -Destination "$out\LdacConfig.exe"
 Get-ChildItem "$root\installer" -File | Copy-Item -Destination $out
 Copy-Item "$root\installer\README.txt" "$out\README.txt" -Force
 foreach ($file in 'LICENSE','NOTICE','SAFETY.md') { Copy-Item "$root\$file" $out }
-foreach ($library in 'libldac','sbc_encoder') {
+Copy-Item "$root\docs\HEAD-TRACKING.md" "$out\HEAD-TRACKING.md"
+foreach ($library in 'libldac','sbc_encoder','sony_head_tracker') {
     New-Item -ItemType Directory "$out\third-party-licenses\$library" -Force | Out-Null
     Get-ChildItem "$root\third_party\$library" -File | Where-Object { $_.Name -match '^(LICENSE|NOTICE|SOURCE.md)$' } |
         Copy-Item -Destination "$out\third-party-licenses\$library"

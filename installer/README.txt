@@ -1,4 +1,4 @@
-XM5 LDAC 0.3.1 - transferable development-driver package (Windows x64)
+XM5 LDAC 0.4.0 - transferable development-driver package (Windows x64)
 
 Extract this ZIP to a local folder before running anything. This is an
 installable package, not a no-install USB app: Windows needs a kernel driver
@@ -84,7 +84,7 @@ upstream b616e01a514af840e99d454051175b4a50518f54 (Apache-2.0).
 See LICENSE, NOTICE and third-party-licenses. Sony's libldac notice requires
 certification for use in products; this build claims no Sony certification or
 Microsoft approval. Kernel INF/SYS remains version 0.3.0.0; package/service
-revision is 0.3.1. No private keys, logs, captured audio or personal settings
+revision is 0.4.0. No private keys, logs, captured audio or personal settings
 are included. Unmodified signed kernel files are reused from the tested package.
 
 Microsoft signing documentation:
@@ -92,3 +92,9 @@ https://learn.microsoft.com/en-us/windows-hardware/drivers/install/the-testsigni
 https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/driver-signing-offerings
 BitLocker recovery documentation:
 https://support.microsoft.com/en-us/windows/find-your-bitlocker-recovery-key-6b71ad27-0b89-ea08-f143-056f5ab347d6
+
+OPTIONAL HEAD TRACKING
+See HEAD-TRACKING.md. The settings app has an explicit Start/Stop/Recenter monitor.
+This reads pose only; no binaural renderer or new spatial sound is enabled.
+Tracking may increase radio traffic and battery use. Live tracking is unverified
+on the source PC because its Windows sensor node fails to start.
