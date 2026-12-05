@@ -1,4 +1,4 @@
-param([string]$ZipPath = "$PSScriptRoot\..\build\package\XM5-LDAC-0.5.2-Windows-x64.zip")
+param([string]$ZipPath = "$PSScriptRoot\..\build\package\XM5-LDAC-0.5.3-Windows-x64.zip")
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zipPath = (Resolve-Path -LiteralPath $ZipPath).Path

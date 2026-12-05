@@ -42,28 +42,28 @@ public static class EncoderService
         public uint Type, State, ControlsAccepted, Win32ExitCode, SpecificExitCode, CheckPoint, WaitHint;
     }
 
-    /// <summary>"работает", "остановлена", "не установлена", ...</summary>
+    /// <summary>"running", "stopped", "not installed", ...</summary>
     public static string State()
     {
         IntPtr scm = OpenSCManagerW(null, null, 0x0001 /* CONNECT */);
         if (scm == IntPtr.Zero)
-            return "неизвестно";
+            return "unknown";
         try
         {
             IntPtr svc = OpenServiceW(scm, "LdacSvc", 0x0004 /* QUERY_STATUS */);
             if (svc == IntPtr.Zero)
-                return "не установлена";
+                return "not installed";
             try
             {
                 if (!QueryServiceStatus(svc, out var st))
-                    return "неизвестно";
+                    return "unknown";
                 return st.State switch
                 {
-                    1 => "остановлена",
-                    2 => "запускается",
-                    3 => "останавливается",
-                    4 => "работает",
-                    _ => "приостановлена",
+                    1 => "stopped",
+                    2 => "starting",
+                    3 => "stopping",
+                    4 => "running",
+                    _ => "paused",
                 };
             }
             finally { CloseServiceHandle(svc); }

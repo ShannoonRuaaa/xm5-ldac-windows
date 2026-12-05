@@ -92,6 +92,13 @@ HRTF processing is established, **reliable front/rear externalization is not**.
 This implementation does not promise a personalized room or perceptual result.
 Live motion/listening and long-duration clock/RF stability require separate tests.
 
+In the source listener's subsequent song comparison, full spatial mode sounded
+muffled and bass was weaker. The listener confirmed both improved in Bypass /
+downmix, which retains the same safety gain. This isolates a tonal tradeoff in
+the spatial path on that setup; it does not establish transparent music playback.
+No corrective EQ is applied. Bypass retains stereo music without HRTF processing;
+switch back to fixed/head mode when deliberately comparing the spatial effect.
+
 ## Sensor recovery (separate, manual tool)
 
 The source PC's Sony sensor initially failed to start with Code 10 and

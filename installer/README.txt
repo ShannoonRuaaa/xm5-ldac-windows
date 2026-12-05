@@ -1,4 +1,4 @@
-XM5 LDAC 0.5.2 - transferable development-driver package (Windows x64)
+XM5 LDAC 0.5.3 - transferable development-driver package (Windows x64)
 
 Extract this ZIP to a local folder before running anything. This is an
 installable package, not a no-install USB app: Windows needs a kernel driver
@@ -84,7 +84,7 @@ upstream b616e01a514af840e99d454051175b4a50518f54 (Apache-2.0).
 See LICENSE, NOTICE and third-party-licenses. Sony's libldac notice requires
 certification for use in products; this build claims no Sony certification or
 Microsoft approval. Kernel INF/SYS remains version 0.3.0.0; package/service
-revision is 0.5.2. No private keys, logs, captured audio or personal settings
+revision is 0.5.3. No private keys, logs, captured audio or personal settings
 are included. Unmodified signed kernel files are reused from the tested package.
 
 Microsoft signing documentation:

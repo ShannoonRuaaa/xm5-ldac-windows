@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.3 — development package
+
+* Translate the main settings controls, tooltips, status messages, About and FAQ
+  into English. Spatial and tracking windows already use English.
+* Record the listener's music comparison: full spatial filtering sounded muffled
+  with weaker bass; matched-gain bypass restored both. No DSP/EQ fix is claimed.
+
 ## 0.5.2 — development package
 
 * Record the prepared source-PC head-turn test: listener confirmed the front sound

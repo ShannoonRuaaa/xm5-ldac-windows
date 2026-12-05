@@ -51,3 +51,9 @@ session. The renderer itself still never changes the default, and fresh installs
 do not enable routing automatically. To return to direct playback, select
 Headphones (WH-1000XM5) in Windows and stop the route. Closing the spatial window
 stops its helper but does not restore Windows' playback-device selection.
+
+In the later song comparison, the listener reported less detail and weaker bass
+with spatial filtering, and confirmed both returned in matched-gain bypass. The
+session was therefore left in bypass. Tonal transparency in spatial mode is not
+established; the bounded room-anchoring result above does not imply music fidelity.
+The main app was translated to English, visually checked and republished.
