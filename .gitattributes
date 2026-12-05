@@ -10,3 +10,7 @@
 *.sh text eol=lf
 *.wav binary
 *.pcap binary
+# Preserve the upstream OpenAL license/header text, including its original
+# trailing spaces. Project-owned source retains normal whitespace checks.
+third_party/openal_soft/COPYING whitespace=-blank-at-eol
+third_party/openal_soft/include/AL/* whitespace=-blank-at-eol
