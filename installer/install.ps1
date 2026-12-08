@@ -102,10 +102,16 @@ if (Get-Service LdacSvc -ErrorAction SilentlyContinue) {
 }
 Get-Process LdacConfig -ErrorAction SilentlyContinue | Stop-Process -Force
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
-foreach ($f in 'ldacsvc.exe', 'LdacConfig.exe', 'uninstall.ps1', 'uninstall.cmd', 'version.txt', 'README.txt') {
+foreach ($f in 'ldacsvc.exe', 'LdacConfig.exe', 'xm5-headtrack.exe', 'xm5-spatial.exe', 'soft_oal.dll', 'xm5-sensor-recovery.exe', 'uninstall.ps1', 'uninstall.cmd', 'version.txt', 'README.txt', 'HEAD-TRACKING.md', 'SPATIAL-AUDIO.md', 'SAFETY.md', 'LICENSE', 'NOTICE') {
     if (Test-Path (Join-Path $src $f)) { Copy-Item (Join-Path $src $f) $dst -Force }
 }
 Copy-Item (Join-Path $src 'driver') $dst -Recurse -Force
+if (Test-Path (Join-Path $src 'third-party-licenses')) {
+    Copy-Item (Join-Path $src 'third-party-licenses') $dst -Recurse -Force
+}
+if (Test-Path (Join-Path $src 'third-party-source')) {
+    Copy-Item (Join-Path $src 'third-party-source') $dst -Recurse -Force
+}
 
 # ---- 4. driver ------------------------------------------------------------------------------
 Step 'Installing the driver package'

@@ -51,12 +51,30 @@ Upstream JBL test reports are separate evidence, not Sony qualification.
 See [validation](docs/VALIDATION.md), [changelog](CHANGELOG.md),
 [safety/recovery](SAFETY.md), and [security reporting](SECURITY.md).
 
+## Optional spatial audio and head tracking (development)
+
+OpenAL Soft now supplies actual HRTF rendering for optional fixed virtual
+speakers and head-tracked modes, with explicit endpoint routing and bypass.
+The settings app exposes Start/Stop/Recenter and mode controls. Tracking starts
+only on request. See [spatial audio setup and limitations](docs/SPATIAL-AUDIO.md)
+and [sensor details](docs/HEAD-TRACKING.md). Direct LDAC remains the default.
+Use spatial helper 0.5.4 or later for virtual-input volume/mute handling; earlier
+helpers ignored that master control on the source PC's VB-CABLE loopback. The
+current UI also offers bass preservation and reduced software tracking delay.
+This does not reproduce Sony 360 Reality Audio decoding or personalization.
+The source-PC user heard the fixed probe but rear sounded like front. In a later
+bounded head-turn test, the user confirmed the front sound stayed in the room.
+See [validation scope](docs/SPATIAL-STATUS.md); this does not establish calibrated
+axes, long-term stability or personalized rear placement. Version 0.3.1 lacks
+these newer tools.
+
 ## Build and contribute
 
 See [build/package instructions](xm5/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 On Windows with Visual Studio C++ tools and .NET 10:
 
 ```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File spatial\restore-openal.ps1
 .\build.cmd
 powershell -NoProfile -ExecutionPolicy Bypass -File xm5\test-portable.ps1
 dotnet build ui/LdacConfig -c Release

@@ -76,27 +76,27 @@ public sealed class MainViewModel : Observable
     private LinkStatus? Status => _status is { } s && DateTime.UtcNow - s.Written < TimeSpan.FromSeconds(5) ? s : null;
     public bool HasStatus => Status is not null;
     public string ServiceState => _serviceState;
-    public string StatusStreaming => Status is { } s ? (s.Streaming ? "идёт" : "пауза (нет звука)") : "—";
+    public string StatusStreaming => Status is { } s ? (s.Streaming ? "active" : "paused (no audio)") : "—";
     public string StatusQuality => Status is { } s && s.Quality.Length > 0 ? s.Quality : "—";
     public string StatusVolume => Status is { } s
-        ? (s.Muted ? "выключен" : $"{s.VolumeDb:0.0} дБ") + (s.AbsoluteVolume ? ", в наушниках (AVRCP)" : ", в службе")
+        ? (s.Muted ? "muted" : $"{s.VolumeDb:0.0} dB") + (s.AbsoluteVolume ? ", on headphones (AVRCP)" : ", in service")
         : "—";
     public string StatusAvrcp => Status?.Avrcp switch
     {
         null => "—",
-        "absoluteVolume" => "подключён, абсолютная громкость",
-        "noAbsoluteVolume" => "подключён, без абсолютной громкости",
-        "connected" => "подключён",
-        "opening" => "подключается",
-        "closed" => "не подключён",
-        "none" => "нет устройства AVRCP",
+        "absoluteVolume" => "connected, absolute volume",
+        "noAbsoluteVolume" => "connected, no absolute volume",
+        "connected" => "connected",
+        "opening" => "connecting",
+        "closed" => "disconnected",
+        "none" => "no AVRCP device",
         var other => other,
     };
     public string StatusDropped => Status is { } s ? s.DroppedPackets.ToString(CultureInfo.CurrentCulture) : "—";
     public string StatusCodec => Status?.Codec ?? "—";
     public string StatusChannelMode => Status?.ChannelMode ?? "—";
     public string StatusSampleRate => Status is { } s ? FormatRate(s.SampleRate) : "—";
-    public string StatusBitDepth => Status is { } s ? $"{s.BitDepth} бит" : "—";
+    public string StatusBitDepth => Status is { } s ? $"{s.BitDepth}-bit" : "—";
     public string StatusBitrate => Status is { } s ? $"{s.BitrateKbps} kbps" : "—";
 
     private static string FormatRate(int hz) =>
@@ -141,7 +141,7 @@ public sealed class MainViewModel : Observable
         }
         catch (Exception ex)
         {
-            Message = "Не удалось получить список устройств Bluetooth: " + ex.Message;
+            Message = "Could not list Bluetooth devices: " + ex.Message;
         }
         finally
         {
@@ -154,11 +154,11 @@ public sealed class MainViewModel : Observable
         try
         {
             SettingsStore.Save();
-            Message = $"Настройки сохранены: {SettingsPath}";
+            Message = $"Settings saved: {SettingsPath}";
         }
         catch (Exception ex)
         {
-            Message = "Не удалось сохранить настройки: " + ex.Message;
+            Message = "Could not save settings: " + ex.Message;
         }
     }
 
@@ -175,8 +175,8 @@ public sealed class MainViewModel : Observable
         if (_selected is null)
             return;
         OnSettingsChanged(null, new PropertyChangedEventArgs(null));
-        Message = "Настройки сохранены. Служба применяет их в течение секунды: кодек, частоту и каналы — " +
-                  "заново согласуя поток с наушниками, качество — без разрыва.";
+        Message = "Settings saved. The service applies changes within about a second: codec, sample rate and channel changes " +
+                  "renegotiate the stream; quality changes apply without interruption.";
     }
 }
 
