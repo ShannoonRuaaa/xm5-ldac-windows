@@ -151,6 +151,8 @@ int main(int argc, char **argv) {
     std::cerr << "Tracking only: audio output unchanged. Face forward initially. R recenters; Ctrl+C stops.\n";
     using Clock=std::chrono::steady_clock;
     auto start=Clock::now(), next=start;
+    double simulatedTime=0;
+    constexpr auto reportInterval=std::chrono::milliseconds(50);
     int result=0;
     while(!stopped) {
         auto now=Clock::now();
@@ -175,8 +177,11 @@ int main(int argc, char **argv) {
         if(simulate) {
             sony::MotionSample sample;
             // Simulate protocol reference->head input for a physical +Z turn.
-            sample.rotationVector={0,0,-0.5*std::sin(elapsed)};
-            sample.angularVelocity=sony::Vec3{0,0,0.5*std::cos(elapsed)};
+            // Advance the simulated input by one report period even when the
+            // scheduler wakes late. Real time still governs delivery and age.
+            sample.rotationVector={0,0,-0.5*std::sin(simulatedTime)};
+            sample.angularVelocity=sony::Vec3{0,0,0.5*std::cos(simulatedTime)};
+            simulatedTime+=std::chrono::duration<double>(reportInterval).count();
             sample.receivedAt=now; sample.packetsPerSecond=20;
             tracker.Push(sample);
         }
@@ -190,8 +195,8 @@ int main(int argc, char **argv) {
         if(!simulate && elapsed>5 && (pose.accepted==0 || pose.ageMs>5000 || (source=="hid"?!hid.connected():!sensors.connected()))) {
             std::cerr << "No fresh tracking data; stopped without changing audio.\n"; result=4; break;
         }
-        next+=std::chrono::milliseconds(50);
-        if(next<now) next=now+std::chrono::milliseconds(50);
+        next+=reportInterval;
+        if(next<now) next=now+reportInterval;
         std::this_thread::sleep_until(next);
     }
     hid.disconnect(); sensors.disconnect();
